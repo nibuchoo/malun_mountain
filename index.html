@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>馬崙山 Exploded View</title>
+<meta name="description" content="谷關七雄・馬崙山（2,305 m）的立體分層等高線模型：真實 SRTM 地形加上實測 GPX 步道，拖曳旋轉、滾輪拉開分層、拉動日照看光影。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@1&display=block" rel="stylesheet">
+<style>
+:root{color-scheme:light;--table:#d8d4cb}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--table);overscroll-behavior:none}
+body{font-family:"Instrument Sans",system-ui,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#1c2330;-webkit-font-smoothing:antialiased}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+#gl.turning{cursor:grabbing}
+
+/* ---------------------------------------------------------------- the page that gets taken apart */
+#stage{position:relative;width:100vw;height:100vh;pointer-events:none}
+#sheet,.card,.slot>.in,.pin{pointer-events:auto}
+#page{position:relative;width:1200px;height:700px;font-size:14px;line-height:1.35;font-synthesis-style:none;
+  --ink:#1c2330;--ink2:#5d6778;--ink3:#8a93a3;--rule:#e2e5ea;--card:#ffffff;--paper:#f6f5f1;--red:#e2482b;
+  --base:#aebdcc;--lake:#86b3d1;--lakeline:#5f93b6;--minor:rgba(34,52,80,.17);--label:rgba(34,52,80,.8)}
+#page[data-season="summer"]{--base:#7ea27c;--lake:#4b9ccb;--lakeline:#2f7fb0;--minor:rgba(40,50,30,.19);--label:rgba(40,50,30,.66)}
+#page ::selection{background:rgba(226,72,43,.2)}
+#page input::selection{background:rgba(226,72,43,.2)}
+
+#sheet{transform-origin:0 0;position:absolute;inset:0;background:var(--paper);border-radius:16px;overflow:hidden}
+.brand{display:flex;align-items:center;gap:8px;margin:-2px 0 12px;color:var(--ink2);font-size:13px}
+.brand svg{width:18px;height:18px;flex:none}
+.brand b{color:var(--ink);font-weight:600}
+.brand .meta{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink3)}
+#sheet .basemap{position:absolute;left:20px;top:20px;width:660px;height:660px;background:var(--base);border-radius:3px;overflow:hidden}
+#sheet .basemap svg{position:absolute;inset:0;width:100%;height:100%}
+
+#map{position:absolute;left:20px;top:20px;width:660px;height:660px}
+.band{transform-origin:0 0;position:absolute;pointer-events:none;user-select:none}
+.band svg{display:block;width:100%;height:100%;overflow:visible}
+.band .fill{fill:var(--c);pointer-events:auto}
+.band .minor{fill:none;stroke:var(--minor);stroke-width:.7}
+.band .lake{fill:var(--lake);stroke:var(--lakeline);stroke-width:1}
+.band .route{fill:none;stroke:var(--red);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.band .casing{fill:none;stroke:rgba(255,255,255,.85);stroke-width:5.6;stroke-linecap:round;stroke-linejoin:round}
+.band text{font-family:"IBM Plex Mono",monospace;font-size:10px;font-weight:500;fill:var(--label);text-anchor:middle;dominant-baseline:central}
+#page[data-season="winter"] .band .fill{fill:var(--w)}
+#page[data-season="summer"] .band .fill{fill:var(--s)}
+
+#map.apart .band .route,#map.apart .band .casing,#sheet.apart .r0{visibility:hidden}
+.pin{position:absolute;left:0;top:0;z-index:5;transform-origin:0 0;appearance:none;border:0;background:none;padding:0 0 13px;margin:0;font:inherit;color:var(--ink);cursor:pointer;white-space:nowrap;user-select:none}
+.pin span{display:flex;align-items:baseline;gap:7px;background:#fff;border-radius:7px;padding:4px 9px 5px;box-shadow:0 0 0 1px rgba(28,35,48,.14)}
+.pin em{font-family:"Instrument Serif","PingFang TC","Noto Sans TC","Microsoft JhengHei",serif;font-style:italic;font-size:17px;line-height:1.1}
+.pin small{font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--ink2)}
+.pin::after{content:"";position:absolute;left:50%;bottom:8px;width:9px;height:9px;margin-left:-4.5px;background:#fff;transform:rotate(45deg);box-shadow:1px 1px 0 0 rgba(28,35,48,.14)}
+.pin.hot span,.pin:hover span,.pin:focus-visible span{background:var(--ink);color:#fff}
+.pin.hot small,.pin:hover small,.pin:focus-visible small{color:#c5ccd8}
+.pin.hot::after,.pin:hover::after,.pin:focus-visible::after{background:var(--ink)}
+.pin:focus{outline:none}
+.hiker{position:absolute;left:0;top:0;z-index:5;transform-origin:0 0;width:18px;height:18px;border-radius:50%;background:var(--red);box-shadow:inset 0 0 0 3px #fff,0 0 0 1px rgba(28,35,48,.25);pointer-events:auto}
+
+#side{position:absolute;left:700px;top:20px;width:480px;height:660px;display:flex;flex-direction:column;gap:12px}
+.slot{position:relative}
+.card{transform-origin:0 0;position:absolute;inset:0;background:var(--card);border-radius:12px;box-shadow:inset 0 0 0 1px var(--rule)}
+.slot>.in{position:relative;transform-origin:0 0;padding:16px 18px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3)}
+
+#c-title .in{padding-bottom:15px}
+#title{display:block;width:100%;margin:5px 0 4px -8px;padding:2px 8px 3px;border:0;border-radius:8px;background:transparent;
+  font:italic 400 34px/1.15 "Instrument Serif","PingFang TC","Noto Sans TC","Microsoft JhengHei",serif;color:var(--ink);letter-spacing:-.005em;caret-color:var(--red)}
+#title:hover{background:#f3f4f6}
+#title:focus{outline:none;background:#f3f4f6;box-shadow:0 0 0 1.5px rgba(28,35,48,.22)}
+#c-title p{margin:0;color:var(--ink2)}
+
+#c-stats .in{padding:14px 18px 10px}
+#c-stats .nums{display:grid;grid-template-columns:repeat(3,1fr)}
+#profile{display:block;width:444px;height:86px;margin-top:10px;overflow:visible}
+#profile .area{fill:rgba(226,72,43,.10)}
+#profile .line{fill:none;stroke:var(--red);stroke-width:1.8;stroke-linejoin:round}
+#profile .tick{stroke:var(--rule);stroke-width:1}
+#profile .dot{fill:var(--red)}
+#profile .cur{fill:#fff;stroke:var(--red);stroke-width:2.5}
+#profile text{font:600 9.5px "Instrument Sans",sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central}
+#profile .ax{font:400 10px "IBM Plex Mono",monospace;fill:var(--ink3);text-anchor:start}
+#c-stats .nums div+div{border-left:1px solid var(--rule);padding-left:16px}
+#c-stats output{display:block;font-size:22px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin-top:1px}
+#c-stats output span{font-size:13px;font-weight:500;color:var(--ink2);margin-left:3px}
+
+#c-light .row{display:flex;align-items:baseline;justify-content:space-between}
+#clock{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--ink)}
+#sun{appearance:none;display:block;width:100%;height:26px;margin:7px 0 2px;background:transparent;cursor:pointer}
+#sun::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#f3a25b 0%,#f6d98b 20%,#fdf6dc 45%,#f6d98b 70%,#ee7e4a 88%,#3b4a78 93%,#1f2847 100%);box-shadow:inset 0 0 0 1px rgba(28,35,48,.08)}
+#sun::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:var(--th,#fff);box-shadow:0 0 0 1.5px var(--ink),inset 0 0 0 2.5px #fff,0 2px 4px rgba(28,35,48,.25)}
+#sun:focus{outline:none}
+#sun:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2.5px var(--ink),0 0 0 5px #ffd9a8}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--ink3)}
+.season{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:12px;padding:3px;border-radius:10px;background:#eef0f3}
+.season label{position:relative;display:block;text-align:center;padding:6px 0;border-radius:7px;font-weight:500;color:var(--ink2);cursor:pointer}
+.season input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.season label:has(input:checked){background:var(--ink);color:#fff}
+.season label:has(input:focus-visible){box-shadow:0 0 0 2px var(--ink)}
+
+#c-way{flex:1;min-height:0}
+#c-way .in{padding:13px 10px 6px}
+#c-way .eyebrow{padding:0 8px 6px}
+#ways{display:grid;grid-template-columns:1fr 1fr;gap:1px 6px}
+.way{appearance:none;display:grid;grid-template-columns:26px 1fr;align-items:center;gap:10px;width:100%;border:0;background:none;border-radius:9px;padding:7px 8px 8px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.way b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-size:12px;font-weight:600}
+.way em{font-family:"Instrument Serif","PingFang TC","Noto Sans TC","Microsoft JhengHei",serif;font-style:italic;font-size:19px;line-height:1.05;display:block}
+.way small{display:block;font-size:12px;line-height:1.2;color:var(--ink3)}
+.way code{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--ink2)}
+.way:hover,.way.hot,.way:focus-visible{background:#f1f2f5;outline:none}
+
+/* ---------------------------------------------------------------- around the canvas */
+#bar{position:fixed;left:0;right:0;bottom:22px;display:flex;justify-content:center;align-items:center;gap:16px;pointer-events:none;z-index:3;transition:opacity .5s}
+#toggle{pointer-events:auto;appearance:none;border:0;border-radius:999px;padding:11px 20px 12px;min-width:206px;background:#1c2330;color:#fff;font:600 14px/1 "Instrument Sans","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;cursor:pointer;box-shadow:0 6px 18px -6px rgba(28,35,48,.5)}
+#toggle:hover{background:#2a3345}
+#toggle:focus-visible{outline:2px solid #1c2330;outline-offset:3px}
+#hint{transition:color .4s;font-size:13px;color:#4b5261;position:absolute;left:calc(50% + 122px);white-space:nowrap}
+#what{position:fixed;top:18px;right:22px;z-index:3;display:none;align-items:center;gap:6px;padding:8px 13px 9px;border-radius:999px;background:rgba(255,255,255,.72);color:#1c2330;font:500 13px/1 "Instrument Sans","PingFang TC","Noto Sans TC",sans-serif;text-decoration:none;box-shadow:0 0 0 1px rgba(28,35,48,.12)}
+#what:hover{background:#fff}
+#what svg{width:11px;height:11px}
+#tag{position:fixed;left:0;top:0;z-index:4;pointer-events:none;max-width:420px;padding:5px 10px 6px;border-radius:999px;background:rgba(255,255,255,.94);color:#4b5261;box-shadow:0 0 0 1px rgba(28,35,48,.14),0 4px 12px -4px rgba(28,35,48,.3);font:400 12px/1.25 "IBM Plex Mono",monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .12s}
+#tag.on{opacity:1}
+#tag b{color:#c93a20;font-weight:400}
+body.apart #hint{color:#efe9df}
+@media (max-width:900px){#hint{display:none}}
+</style>
+</head>
+<body>
+<canvas id="gl" content="drawable" layoutsubtree tabindex="-1">
+ <div id="stage">
+  <div id="page" data-season="summer">
+    <div id="sheet" drawable>
+      <div class="basemap"><svg id="base-svg" viewBox="0 0 660 660"></svg></div>
+    </div>
+    <div id="map"></div>
+    <aside id="side">
+      <section class="slot" id="c-title"><div class="card" drawable></div><div class="in" drawable>
+        <div class="brand"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.5 16.5 7.6 5l3.3 5.6 2-2.9 5.6 8.8z" fill="#1c2330"/><path d="M7.6 5l1.9 3.3-1.6 1.2-1.5-1.2z" fill="#fff" opacity=".9"/></svg><b>登山計畫</b><span class="meta">SRTM + GPX · 等高線 150 m</span></div>
+        <label class="eyebrow" for="title">路線</label>
+        <input id="title" type="text" value="馬崙山步道" spellcheck="false" autocomplete="off" maxlength="34">
+        <p>谷關七雄老二。斯可巴登山口原路往返，最後 500 公尺陡升拉繩。</p>
+      </div></section>
+      <section class="slot" id="c-stats"><div class="card" drawable></div><div class="in" drawable>
+        <div class="nums">
+          <div><span class="eyebrow">單程距離</span><output id="s-km"></output></div>
+          <div><span class="eyebrow">累積爬升</span><output id="s-up"></output></div>
+          <div><span class="eyebrow">單程時間</span><output id="s-h"></output></div>
+        </div>
+        <svg id="profile" viewBox="0 0 444 86" role="img" aria-label="路線高度剖面"></svg>
+      </div></section>
+      <section class="slot" id="c-light"><div class="card" drawable></div><div class="in" drawable>
+        <div class="row"><label class="eyebrow" for="sun">日照</label><output id="clock" for="sun"></output></div>
+        <input id="sun" type="range" min="0" max="1000" value="760" step="1" aria-label="Time of day">
+        <div class="ends"><span>日出</span><span>入夜</span></div>
+        <div class="season" role="radiogroup" aria-label="Season">
+          <label><input type="radio" name="season" value="winter">冬季</label>
+          <label><input type="radio" name="season" value="summer" checked>夏季</label>
+        </div>
+      </div></section>
+      <section class="slot" id="c-way"><div class="card" drawable></div><div class="in" drawable>
+        <div class="eyebrow">路線點</div>
+        <div id="ways"></div>
+      </div></section>
+    </aside>
+  </div>
+ </div>
+</canvas>
+
+<div id="bar"><button id="toggle" type="button">疊回原狀</button><span id="hint">拖曳旋轉，滾輪拉開分層。</span></div>
+<a id="what" target="_blank" rel="noopener">這是什麼?<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4"/></svg></a>
+<div id="tag" aria-hidden="true"></div>
+<script src="track.js"></script>
+<script>
+// A small notice for browsers that cannot draw HTML into a canvas (HTML-in-Canvas, Chrome and Edge 157+).
+(function (root) {
+  'use strict';
+  function supported() {
+    try {
+      const cp = HTMLCanvasElement.prototype, c = document.createElement('canvas');
+      c.setAttribute('content', 'drawable');
+      const markup = c.content === 'drawable' || 'layoutSubtree' in cp, paint = 'requestPaint' in cp || 'onpaint' in cp;
+      const gl = [root.WebGL2RenderingContext, root.WebGLRenderingContext].some((k) => k && ('texElementSubImage2D' in k.prototype || 'texElementImage2D' in k.prototype));
+      return gl && (markup || paint);
+    } catch (e) { return false; }
+  }
+  const phone = /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  function show(o) {
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:24px;background:#d8d4cb;color:#1c2330;font:16px/1.6 system-ui,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;text-align:center';
+    const box = document.createElement('main'); box.style.maxWidth = '34em';
+    const h = document.createElement('h1'); h.textContent = o.title || document.title; h.style.cssText = 'margin:0 0 12px;font-size:clamp(28px,5vw,42px);line-height:1.1';
+    const p = document.createElement('p'); p.style.margin = '0 0 10px'; p.textContent = o.line || (phone
+      ? '這個立體模型目前只能在電腦上看：請用 Chrome 或 Edge 157 以上版本開啟這個網址。'
+      : '這個瀏覽器還不能顯示這個立體模型。請用 Chrome 或 Edge 157 以上版本開啟（它用到 HTML-in-Canvas）。');
+    const q = document.createElement('p'); q.style.cssText = 'margin:0;color:#5d6778;font-size:14px';
+    q.textContent = '谷關七雄・馬崙山 2,305 m：SRTM 真實地形加上實測 GPX 步道，斯可巴登山口到三角點單程 7.0 km。';
+    box.append(h, p, q); host.appendChild(box);
+    const mount = () => { for (const c of document.body.children) if (c !== host) c.setAttribute('inert', ''); document.body.appendChild(host); };
+    if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+    return host;
+  }
+  function gate(o) {
+    o = o || {};
+    if (/[#&]unsupported=off/.test(location.hash)) return false;
+    const need = /[#&]unsupported=/.test(location.hash) || !supported() || (o.computerOnly && phone);
+    if (need) show(o);
+    return need;
+  }
+  root.Unsupported = { gate, show, supported };
+})(window);
+</script>
+<script>
+// The mountain: one height grid, cut into contour bands, with a route and waypoints.
+// Ground: SRTM 90 m, pulled onto the GPX heights along the trail (track.js). Everything here is plain data;
+// the page turns it into SVG and the renderer into light.
+const Terrain = (() => {
+  const MAP = 660;          // map square, CSS px
+  const N = 208;            // grid cells per side
+  const BASE = 800, STEP = 150, BANDS = 12;   // bands start at 800 m, every 150 m (the ground on this map runs 710 to 2 450 m)
+  let KM = 9;               // rescaled in make() so the trail is 7.0 km, as signposted
+
+  const TRACK = window.MALUN_TRACK;         // [u, v, metres], 斯可巴登山口 -> 三角點
+  const LAKE = [0.64, 0.765];               // 馬崙山 has no lake; the outline below stays empty
+
+  // where along the trail a fraction of its length falls
+  const trackAt = (f) => { const seg = []; let tot = 0; for (let i = 1; i < TRACK.length; i++) { const s = Math.hypot(TRACK[i][0] - TRACK[i - 1][0], TRACK[i][1] - TRACK[i - 1][1]); seg.push(s); tot += s; } let goal = f * tot; for (let i = 0; i < seg.length; i++) { if (goal <= seg[i]) { const k = goal / seg[i]; return [TRACK[i][0] + (TRACK[i + 1][0] - TRACK[i][0]) * k, TRACK[i][1] + (TRACK[i + 1][1] - TRACK[i][1]) * k]; } goal -= seg[i]; } return TRACK[TRACK.length - 1].slice(0, 2); };
+
+  // ---- grid ----------------------------------------------------------------
+  const W = N + 1;
+  const grid = new Float32Array(W * W);
+  let hMin = 1e9, hMax = -1e9;
+
+  function build() {
+    const D = window.MALUN_DEM, b = atob(D.dm);
+    if (D.n !== W) throw new Error('terrain grid size');
+    for (let k = 0; k < grid.length; k++) {
+      let v = b.charCodeAt(2 * k) | (b.charCodeAt(2 * k + 1) << 8); if (v > 32767) v -= 65536;
+      const h = v / 10; grid[k] = h;
+      if (h > hMax) hMax = h; if (h < hMin) hMin = h;
+    }
+  }
+  function gridAt(i, j) { return grid[j * W + i]; }
+  // bilinear elevation at map px
+  function elev(x, y) {
+    const gx = Math.max(0, Math.min(N - 1e-4, x / MAP * N)), gy = Math.max(0, Math.min(N - 1e-4, y / MAP * N));
+    const i = Math.floor(gx), j = Math.floor(gy), fx = gx - i, fy = gy - j;
+    const a = gridAt(i, j), b = gridAt(i + 1, j), c = gridAt(i, j + 1), d = gridAt(i + 1, j + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  }
+  // band index at a point: 0 is the base sheet, 1..BANDS the paper layers
+  let maxBand = BANDS;
+  function bandAt(x, y) { return Math.max(0, Math.min(maxBand, Math.floor((elev(x, y) - BASE) / STEP) + 1)); }
+
+  // ---- marching squares ----------------------------------------------------
+  // Returns polylines in map px. closed=true pads the grid so every line closes along the border.
+  function contour(level, closed) {
+    const P = closed ? 1 : 0, GW = W + 2 * P;
+    const val = (i, j) => {
+      const ii = i - P, jj = j - P;
+      if (ii < 0 || jj < 0 || ii > N || jj > N) return level - 1e4;
+      return gridAt(ii, jj);
+    };
+    const pos = (i) => Math.max(0, Math.min(N, i - P)) / N * MAP;
+    const pts = new Map(), adj = new Map();
+    const link = (a, b) => { (adj.get(a) || adj.set(a, []).get(a)).push(b); (adj.get(b) || adj.set(b, []).get(b)).push(a); };
+    const edgePoint = (i, j, horiz) => {
+      const key = (j * GW + i) * 2 + (horiz ? 0 : 1);
+      if (!pts.has(key)) {
+        const a = val(i, j), b = horiz ? val(i + 1, j) : val(i, j + 1);
+        let t = (level - a) / (b - a); t = Math.max(0, Math.min(1, t));
+        const x0 = pos(i), y0 = pos(j), x1 = horiz ? pos(i + 1) : x0, y1 = horiz ? y0 : pos(j + 1);
+        pts.set(key, [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]);
+      }
+      return key;
+    };
+    for (let j = 0; j < GW - 1; j++) for (let i = 0; i < GW - 1; i++) {
+      const a = val(i, j) >= level, b = val(i + 1, j) >= level, c = val(i + 1, j + 1) >= level, d = val(i, j + 1) >= level;
+      const code = (a ? 8 : 0) | (b ? 4 : 0) | (c ? 2 : 0) | (d ? 1 : 0);
+      if (code === 0 || code === 15) continue;
+      const T = () => edgePoint(i, j, true), B = () => edgePoint(i, j + 1, true), L = () => edgePoint(i, j, false), R = () => edgePoint(i + 1, j, false);
+      switch (code) {
+        case 1: case 14: link(L(), B()); break;
+        case 2: case 13: link(B(), R()); break;
+        case 3: case 12: link(L(), R()); break;
+        case 4: case 11: link(T(), R()); break;
+        case 6: case 9: link(T(), B()); break;
+        case 7: case 8: link(T(), L()); break;
+        case 5: case 10: {
+          const mid = (val(i, j) + val(i + 1, j) + val(i + 1, j + 1) + val(i, j + 1)) / 4 >= level;
+          if ((code === 5) === mid) { link(T(), L()); link(B(), R()); } else { link(T(), R()); link(L(), B()); }
+        }
+      }
+    }
+    const seen = new Set(), lines = [];
+    const walk = (start) => {
+      const line = [start]; seen.add(start);
+      let cur = start, isLoop = false;
+      for (;;) {
+        const nb = adj.get(cur); let next = -1;
+        for (const n of nb) if (!seen.has(n)) { next = n; break; }
+        if (next < 0) { isLoop = nb.length === 2 && nb.includes(start) && line.length > 2; break; }
+        seen.add(next); line.push(next); cur = next;
+      }
+      return { pts: simplify(line.map(k => pts.get(k)), isLoop), loop: isLoop };
+    };
+    for (const [k, nb] of adj) if (nb.length === 1 && !seen.has(k)) lines.push(walk(k));
+    for (const k of adj.keys()) if (!seen.has(k)) lines.push(walk(k));
+    return lines.filter(l => { if (l.pts.length <= (l.loop ? 5 : 3)) return false; if (!l.loop) return true; const b = bbox([l]); return Math.max(b[2] - b[0], b[3] - b[1]) >= 26; });   // no crumbs
+  }
+
+  // drop points that add nothing, then round corners once (not on the map border)
+  function simplify(p, loop) {
+    const out = [];
+    for (const q of p) {
+      const l = out[out.length - 1];
+      if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 1.1) out.push(q);
+    }
+    const onEdge = q => q[0] < 0.01 || q[1] < 0.01 || q[0] > MAP - 0.01 || q[1] > MAP - 0.01;
+    const n = out.length, sm = [];
+    for (let i = 0; i < n; i++) {
+      const a = out[i];
+      if (onEdge(a) || (!loop && (i === 0 || i === n - 1))) { sm.push(a); continue; }
+      const p0 = out[(i - 1 + n) % n], p1 = out[(i + 1) % n];
+      sm.push([a[0] * 0.5 + (p0[0] + p1[0]) * 0.25, a[1] * 0.5 + (p0[1] + p1[1]) * 0.25]);
+    }
+    return sm;
+  }
+
+  function pathOf(lines, ox, oy) {
+    let d = '';
+    for (const l of lines) {
+      const p = l.pts;
+      d += 'M' + (p[0][0] - ox).toFixed(1) + ' ' + (p[0][1] - oy).toFixed(1);
+      for (let i = 1; i < p.length; i++) d += 'L' + (p[i][0] - ox).toFixed(1) + ' ' + (p[i][1] - oy).toFixed(1);
+      if (l.loop) d += 'Z';
+    }
+    return d;
+  }
+  function bbox(lines) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const l of lines) for (const p of l.pts) { if (p[0] < x0) x0 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[0] > x1) x1 = p[0]; if (p[1] > y1) y1 = p[1]; }
+    return [Math.floor(x0), Math.floor(y0), Math.ceil(x1), Math.ceil(y1)];
+  }
+
+  // ---- route ---------------------------------------------------------------
+  const WAY = [
+    { id: 'hut', name: '斯可巴登山口', kind: '登山口 0K', at: TRACK[0].slice(0, 2), elev: 1051 },
+    { id: 'fork', name: '三叉路', kind: '主支線匯合 1.8K', at: trackAt(1.8 / 7) },
+    { id: 'saddle', name: '新山遺址', kind: '涼亭 5.1K', at: trackAt(5.1 / 7) },
+    { id: 'summit', name: '馬崙山', kind: '三角點 7.0K', at: TRACK[TRACK.length - 1].slice(0, 2), elev: 2305 }
+  ];
+  const ROUTE_CTRL = TRACK.map((p) => [p[0], p[1]]);   // the GPX track itself
+  function routePoints() {
+    const c = ROUTE_CTRL.map(p => [p[0] * MAP, p[1] * MAP]), out = [];
+    const at = i => c[Math.max(0, Math.min(c.length - 1, i))];
+    for (let i = 0; i < c.length - 1; i++) {
+      const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+      const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), steps = Math.max(2, Math.ceil(len / 1.5));
+      for (let s = 0; s < steps; s++) {
+        const t = s / steps, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map(k => 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)));
+      }
+    }
+    out.push(c[c.length - 1]);
+    return out;
+  }
+
+  // ---- assemble ------------------------------------------------------------
+  function make() {
+    build();
+    // labels fall away from the GPX summit, not from the map's highest corner
+    const sx = WAY[3].at[0] * MAP, sy = WAY[3].at[1] * MAP;
+
+    const bands = [];
+    for (let b = 1; b <= BANDS; b++) {
+      const level = BASE + (b - 1) * STEP;
+      const fill = contour(level, true);
+      if (!fill.length) { bands.push(null); continue; }
+      const bb = bbox(fill);
+      if (bb[2] - bb[0] < 34 || bb[3] - bb[1] < 34) { maxBand = Math.min(maxBand, b - 1); continue; }   // a crumb at the very top is not worth a sheet
+      const minor = [];
+      for (let m = 1; m < 5; m++) for (const l of contour(level + m * STEP / 5, false)) minor.push(l);
+      bands.push({ index: b, level, x: bb[0], y: bb[1], w: bb[2] - bb[0], h: bb[3] - bb[1], fill: pathOf(fill, bb[0], bb[1]), minor: pathOf(minor, bb[0], bb[1]), route: '', labels: [] });
+    }
+    // where each band meets the edge of the map it needs a straight side wall
+    for (const B of bands) {
+      if (!B) continue; B.walls = [];
+      const edges = [[(k) => [k, 0], [0, -1]], [(k) => [k, N], [0, 1]], [(k) => [0, k], [-1, 0]], [(k) => [N, k], [1, 0]]];
+      for (const [at, nrm] of edges) {
+        let open = null;
+        for (let k = 0; k <= N; k++) {
+          const p = at(k), v = gridAt(p[0], p[1]) >= B.level;
+          if (v && open === null) { let t = k; if (k > 0) { const q = at(k - 1), a = gridAt(q[0], q[1]), b = gridAt(p[0], p[1]); t = k - 1 + (B.level - a) / (b - a); } open = t; }
+          if ((!v || k === N) && open !== null) {
+            let t = k; if (!v) { const q = at(k - 1), a = gridAt(q[0], q[1]), b = gridAt(p[0], p[1]); t = k - 1 + (B.level - a) / (b - a); }
+            const A = at(open), Z = at(t);
+            B.walls.push({ a: [A[0] / N * MAP, A[1] / N * MAP], b: [Z[0] / N * MAP, Z[1] / N * MAP], n: nrm });
+            open = null;
+          }
+        }
+      }
+    }
+    const minor0 = []; for (let m = 1; m < 5; m++) { const lv = BASE - STEP + m * STEP / 5; if (lv > hMin) for (const l of contour(lv, false)) minor0.push(l); }
+
+    const lx = LAKE[0] * MAP, ly = LAKE[1] * MAP;
+    const lake = { level: 0, band: bandAt(lx, ly), lines: [], x: lx, y: ly };
+
+    // route, split by the band it runs on
+    const rp = routePoints(), risers = [];
+    let dist = 0, up = 0, run = [], cur = -1;
+    const flush = () => {
+      if (run.length > 1 && cur > 0 && bands[cur - 1]) {
+        const B = bands[cur - 1];
+        B.route += 'M' + run.map(p => (p[0] - B.x).toFixed(1) + ' ' + (p[1] - B.y).toFixed(1)).join('L');
+      } else if (run.length > 1 && cur === 0) route0 += 'M' + run.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
+      run = [];
+    };
+    let route0 = '';
+    for (let i = 0; i < rp.length; i++) {
+      const p = rp[i], b = bandAt(p[0], p[1]);
+      if (i) { dist += Math.hypot(p[0] - rp[i - 1][0], p[1] - rp[i - 1][1]); const dz = elev(p[0], p[1]) - elev(rp[i - 1][0], rp[i - 1][1]); if (dz > 0) up += dz; }
+      if (b !== cur) {
+        if (cur >= 0) { run.push(p); const lo = b > cur ? rp[Math.max(0, i - 6)] : rp[Math.min(rp.length - 1, i + 5)]; risers.push({ x: p[0], y: p[1], lx: lo[0], ly: lo[1], a: cur, b }); }
+        flush(); cur = b;
+      }
+      run.push(p);
+    }
+    flush();
+    KM = 7.0 * MAP / dist;   // the signposted trail is 7.0 km one way
+    // Flat, the whole line is printed on every sheet it could show through, so it has no breaks at the joins.
+    // (Lifted, the sheets hide their copy and one ribbon is drawn instead.)
+    for (const B of bands) if (B) B.route = 'M' + rp.filter((p, i) => i % 2 === 0 || i === rp.length - 1).map(p => (p[0] - B.x).toFixed(1) + ' ' + (p[1] - B.y).toFixed(1)).join('L');
+    route0 = 'M' + rp.filter((p, i) => i % 2 === 0 || i === rp.length - 1).map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
+
+    // contour labels along a fall line south-west of the summit, turned to follow the contour
+    const dir = [-0.55, 0.835];
+    for (let b = 2; b <= BANDS; b++) {
+      const B = bands[b - 1]; if (!B) continue;
+      for (let s = 12; s < MAP; s += 1.5) {
+        const x = sx + dir[0] * s + 34, y = sy + dir[1] * s + 6;
+        if (x < 14 || y < 14 || x > MAP - 14 || y > MAP - 14) break;
+        if (bandAt(x, y) === b && bandAt(x + dir[0] * 9, y + dir[1] * 9) === b && bandAt(x - dir[0] * 4, y - dir[1] * 4) === b && WAY.every((w) => Math.hypot(x - w.at[0] * MAP, y - w.at[1] * MAP - 22) > 52)) {
+          const gx = elev(x + 2, y) - elev(x - 2, y), gy = elev(x, y + 2) - elev(x, y - 2);
+          let ang = Math.atan2(gx, -gy) * 180 / Math.PI;          // tangent to the contour
+          if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+          B.labels.push({ x: x + dir[0] * 4 - B.x, y: y + dir[1] * 4 - B.y, ang, text: fmt(B.level) });
+          break;
+        }
+      }
+    }
+
+    const ways = WAY.map(w => {
+      const x = w.at[0] * MAP, y = w.at[1] * MAP;
+      return { id: w.id, name: w.name, kind: w.kind, x, y, band: bandAt(x, y), elev: w.elev != null ? w.elev : Math.round(elev(x, y) / 5) * 5 };
+    });
+    // elevation along the route, for the profile drawing
+    const profile = []; let run2 = 0;
+    for (let i = 0; i < rp.length; i++) {
+      if (i) run2 += Math.hypot(rp[i][0] - rp[i - 1][0], rp[i][1] - rp[i - 1][1]);
+      if (i % 4 === 0 || i === rp.length - 1) profile.push([run2 / MAP * KM, elev(rp[i][0], rp[i][1])]);
+    }
+    for (const w of ways) { let best = 0, bd = 1e9, acc = 0; for (let i = 0; i < rp.length; i++) { if (i) acc += Math.hypot(rp[i][0] - rp[i - 1][0], rp[i][1] - rp[i - 1][1]); const d = Math.hypot(rp[i][0] - w.x, rp[i][1] - w.y); if (d < bd) { bd = d; best = acc; } } w.km = best / MAP * KM; }
+    const route = []; { let acc = 0; for (let i = 0; i < rp.length; i++) { if (i) acc += Math.hypot(rp[i][0] - rp[i - 1][0], rp[i][1] - rp[i - 1][1]); route.push([rp[i][0], rp[i][1], acc / MAP * KM]); } }
+    const km = dist / MAP * KM;
+    const hours = km / 4.2 + up / 420;      // a common hiking rule of thumb
+    return {
+      MAP, N, W, BANDS: maxBand, BASE, STEP, grid, bands, minor0: pathOf(minor0, 0, 0), route0, lake, risers, ways,
+      summit: { x: sx, y: sy }, profile, route, stats: { km, up: Math.round(up / 10) * 10, hours }, elev, bandAt, fmt
+    };
+  }
+  function fmt(m) { return Math.round(m).toLocaleString('en-US'); }
+
+  return { make };
+})();
+</script>
+<script>
+// WebGL2 renderer. Each DOM element is a texture on a quad; the mountain's height grid drives light and shadow.
+const Renderer = (() => {
+  const VS = `#version 300 es
+layout(location=0) in vec2 aPos;
+uniform mat4 uVP; uniform vec3 uO, uEx, uEy; uniform float uZoff;
+out vec2 vUV; out vec3 vW;
+void main(){ vec3 w=uO+aPos.x*uEx+aPos.y*uEy; w.z+=uZoff; vW=w; vUV=aPos; gl_Position=uVP*vec4(w,1.0); }`;
+
+  const FS = `#version 300 es
+precision highp float;
+in vec2 vUV; in vec3 vW;
+uniform sampler2D uTex, uH, uSub;
+uniform vec4 uMap;            // map origin xy, size, 1/size (world px)
+uniform vec4 uPage;           // page rect x0 y0 x1 y1
+uniform vec3 uSun, uSunCol, uAmb;
+uniform float uLight, uStep, uThick, uExpo;
+uniform float uZ[13], uTh[13];   // height of each band's top face, and its thickness
+uniform float uBand, uWall, uHot, uTable, uRecv, uA2C, uSubLift, uAlpha;
+uniform vec4 uSubRect;        // content box inside this card, in uv: offset xy, size zw
+uniform vec2 uSubPx;          // this card's size in px
+uniform vec4 uRect[8]; uniform float uRectZ[8]; uniform int uRectN;
+uniform vec2 uRes;
+uniform vec4 uSolid; uniform vec3 uNrm, uEye; uniform float uUnlit;
+uniform float uNight; uniform vec4 uLamp[4];   // after sunset: small warm lamps at the waypoints
+out vec4 o;
+
+float H(vec2 p){ return texture(uH,(p-uMap.xy)*uMap.w).r; }
+
+// cheap integer hash and value noise: paper tooth, fibres, table grain (no texture taps)
+float h21(vec2 p){ uvec2 q=uvec2(ivec2(floor(p)))*uvec2(1597334673u,3812015801u); uint n=(q.x^q.y)*1597334673u; return float(n>>8)*(1.0/16777216.0); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(h21(i),h21(i+vec2(1.0,0.0)),f.x),mix(h21(i+vec2(0.0,1.0)),h21(i+vec2(1.0,1.0)),f.x),f.y); }
+// sky still visible past an occluding edge of height h at signed distance d (d<0: underneath it)
+float edgeOcc(float d, float h){ return 0.5*(1.0-d/sqrt(d*d+h*h+1e-3)); }
+
+// Each paper band is a plate at its own height. March the sun ray through the plates above this point.
+// Shadows are dense near what casts them and thin out with the distance the ray travelled (a big soft source).
+float terrainShadow(vec3 P, float jmin){
+  if(uStep<0.3) return 1.0;
+  vec2 d=uSun.xy/max(uSun.z,0.04);
+  float dl=length(d);
+  float vis=1.0;
+  for(int j=1;j<=12;j++){
+    float fj=float(j); if(fj<jmin) continue;
+    float dz=uZ[j]-0.5*uTh[j]-P.z; if(dz<=0.2) continue;
+    vec2 uv=(P.xy+d*dz-uMap.xy)*uMap.w;
+    float run=dz*dl;
+    float pw=1.5+run*0.05;                                    // px of penumbra where the sheet ends at the map's border
+    float m=min(min(uv.x,1.0-uv.x),min(uv.y,1.0-uv.y))*uMap.z;
+    if(m<-pw) continue;
+    float c=texture(uH,uv).r;
+    float w=0.03+run*0.0013;
+    float k=smoothstep(-pw,pw,m)/(1.0+run*0.0028);
+    vis*=1.0-k*smoothstep(-w,w,c-fj);
+    if(vis<0.004) break;
+  }
+  return vis;
+}
+// For the table and the page: one clean shadow of the whole mountain, as if it were solid between its sheets.
+float solidShadow(vec3 P){
+  float top=uZ[12]; if(top<0.5) return 1.0;
+  vec2 d=uSun.xy/max(uSun.z,0.04);
+  float vis=1.0, j0=0.35+0.3*h21(gl_FragCoord.xy);
+  for(int i=0;i<14;i++){
+    float t=(float(i)+j0)/14.0; float dz=(top-P.z)*t;
+    vec2 uv=(P.xy+d*dz-uMap.xy)*uMap.w;
+    float m=min(min(uv.x,1.0-uv.x),min(uv.y,1.0-uv.y))*uMap.z;
+    float pen=3.0+dz*0.10+(top-P.z)/14.0*0.55;      // wide enough to hide the steps of the march
+    if(m<-pen) continue;
+    float c=texture(uH,uv).r; float fi=floor(c); int i0=int(fi);
+    float zc=mix(uZ[i0],uZ[min(i0+1,12)],c-fi);
+    float edge=smoothstep(-pen,pen,m);
+    vis=min(vis,1.0-edge*(1.0-smoothstep(-pen*0.9,pen*0.9,P.z+dz-zc)));
+  }
+  return mix(1.0,vis,0.9);
+}
+float rbox(vec2 p, vec4 r, float rad){ vec2 c=(r.xy+r.zw)*0.5, h=(r.zw-r.xy)*0.5; vec2 a=abs(p-c)-h+rad; return length(max(a,0.0))+min(max(a.x,a.y),0.0)-rad; }
+// x: sun visibility past the floating cards, y: sky visibility under and beside them (contact shade)
+vec2 cardShadow(vec3 P){
+  float vis=1.0, sky=1.0; vec2 d=uSun.xy/max(uSun.z,0.04);
+  float dl=length(d); if(dl>0.85) d*=0.85/dl;      // cards cast short, tidy shadows whatever the hour
+  for(int i=0;i<8;i++){
+    if(i>=uRectN) break;
+    float dz=uRectZ[i]-P.z; if(dz<=0.3) continue;
+    float sd=rbox(P.xy+d*dz,uRect[i],12.0);
+    float pen=3.0+dz*0.30;
+    float t=1.0-smoothstep(-pen,pen,sd);
+    vis*=1.0-(0.46/(1.0+dz*0.006))*t*t*(3.0-2.0*t);
+    sky*=1.0-0.42*edgeOcc(rbox(P.xy,uRect[i],12.0),dz*0.8+1.0)/(1.0+dz*0.012);
+  }
+  return vec2(vis,sky);
+}
+vec3 shoulder(vec3 c){ vec3 x=max(c-0.70,0.0); return min(c,0.70)+0.275*(1.0-exp(-x/0.275)); }
+// shade from the sheet above: din px to its edge (negative underneath), its thickness and how far it floats
+float plateOcc(float din, float th, float gap){
+  float occ=edgeOcc(din,th+0.55*gap)*1.08/(1.0+gap*0.02);
+  occ+=0.10*exp(-max(din,0.0)/16.0)*step(0.5,th)/(1.0+gap*0.08);
+  return min(occ,0.48);
+}
+
+void main(){
+  vec3 P=vW; vec4 t; vec3 alb; float a=1.0;
+  float fw=length(fwidth(P.xy));
+  float fine=clamp(1.5-fw*0.75,0.0,1.0);
+  if(uTable>0.5){
+    alb=vec3(0.847,0.831,0.796);
+    // a drafting mat: small dots every 40, registration crosses every 200, all very quiet
+    vec2 g=P.xy/40.0; vec2 q=(fract(g-0.5)-0.5)*40.0;
+    float px=max(fw,1e-3);
+    float dotm=1.0-smoothstep(1.0-px,1.0+px,length(q));
+    vec2 q2=(fract(P.xy/200.0-0.5)-0.5)*200.0; vec2 aq=abs(q2);
+    float cross_=(1.0-smoothstep(0.55-px*0.5,0.55+px*0.5,min(aq.x,aq.y)))*(1.0-smoothstep(7.0,8.0,max(aq.x,aq.y)));
+    float fade=1.0/(1.0+fw*fw*0.9);
+    alb*=1.0-(0.12*dotm*(1.0-cross_)+0.14*cross_)*fade;
+    float tg=(vn(P.xy*0.9)-0.5)*fine+(vn(P.xy*vec2(0.035,0.5))-0.5)*0.35+(vn(P.xy*0.004)-0.5)*0.5;
+    alb*=1.0+tg*0.018;
+    // once lit, the table turns to a cool slate, brightest under the model
+    float pool=exp(-dot(P.xy-(uPage.xy+uPage.zw)*0.5,P.xy-(uPage.xy+uPage.zw)*0.5)/(1500.0*1500.0));
+    alb*=mix(vec3(1.0),vec3(0.31,0.365,0.47)*(0.74+0.62*pool),uLight)*mix(1.0,0.62,uNight*uLight);       // once lit, the table sits a stop under the paper so the model reads
+    float sd=rbox(P.xy,uPage,16.0);
+    alb*=1.0-0.20*exp(-max(sd,0.0)/7.0)-0.10*exp(-max(sd,0.0)/46.0);
+  } else if(uSolid.a>0.5){
+    alb=uSolid.rgb;
+  } else {
+    t=texture(uTex,vUV,-0.4); a=t.a;
+    if(a<0.004) discard;
+    alb=t.rgb/max(a,1e-4);
+    if(uBand>0.5){ float aw=fwidth(a); a=clamp((a-0.5)/max(aw,0.02)+0.5,0.0,1.0); if(a<0.004) discard; }   // crisp cut outline for coverage AA
+  }
+  float sun=1.0, ndl=uSun.z, ao=1.0, ambK=1.0; vec3 extra=vec3(0.0); vec3 nrm=vec3(0.0,0.0,1.0);
+  if(uBand>0.5){
+    float c=H(P.xy);
+    float e=2.0;
+    vec2 gr=vec2(H(P.xy+vec2(e,0.0))-c, H(P.xy+vec2(0.0,e))-c)/e;
+    float gm=max(length(gr),1e-4);
+    int bi=int(uBand+0.5); int bu=min(bi+1,12);
+    float gapUp=uZ[bu]-uTh[bu]-uZ[bi];
+    if(uWall>0.5){
+      vec2 nn=-gr/gm; vec2 ql=P.xy-uMap.xy;
+      if(uSolid.a>0.5) nn=uNrm.xy; else
+      if(ql.x<1.2) nn=vec2(-1.0,0.0); else if(ql.x>uMap.z-1.2) nn=vec2(1.0,0.0); else if(ql.y<1.2) nn=vec2(0.0,-1.0); else if(ql.y>uMap.z-1.2) nn=vec2(0.0,1.0);
+      vec3 n=normalize(vec3(nn,0.22));
+      ndl=max(dot(n,uSun),0.0); nrm=n;
+      float th=max(uTh[bi],0.01);
+      float f=clamp((uZ[bi]-P.z)/th,0.0,1.0);                    // 0 at the top arris, 1 at the foot
+      float gapDn=uZ[bi]-uTh[bi]-uZ[max(bi-1,0)];
+      float seat=1.0-smoothstep(0.3,7.0,gapDn);
+      // cut card: paler fibrous core, faint laminations, burnished top arris
+      alb=mix(alb,vec3(0.87,0.78,0.68),0.38)*0.955;
+      float lam=vn(vec2(dot(P.xy,vec2(0.31,0.23)),P.z*1.9+uBand*5.0))-0.5;
+      float fz=vn(vec2(dot(P.xy,vec2(1.3,-1.1)),P.z*3.1))-0.5;
+      alb*=1.0+(lam*0.045+fz*0.05*fine);
+      alb*=1.0+0.06*(1.0-smoothstep(0.0,0.22,f));
+      sun=terrainShadow(P+vec3(nn*1.5,0.0),uBand+1.0);
+      ao=1.0-0.34*seat*f*f;
+      ambK=0.80;                                                  // a wall sees half the sky
+      // light bounced up from the sheet below warms the lower part of the wall
+      extra=alb*(uSunCol*max(uSun.z,0.0)*0.20*sun+uAmb*0.07)*(0.30+0.70*f)*uExpo*uLight;
+    } else {
+      float din=(uBand+1.0-c)/gm;            // px to the foot of the next band up (negative: under it)
+      float dout=(c-uBand)/gm;               // px to this band's own cut edge
+      ao=1.0-plateOcc(din,uTh[bu],gapUp);
+      float rim=exp(-max(dout,0.0)/1.2)*step(0.5,uTh[bi]);
+      float face=dot(-gr/gm,normalize(uSun.xy+1e-4));
+      extra=vec3(0.085*rim*max(face,0.0)-0.05*rim*max(-face,0.0)+0.03*rim)*uLight;
+      sun=terrainShadow(P,uBand+1.0);
+      alb=mix(alb,vec3(1.0,0.86,0.70),uHot*0.5);
+      // paper tooth: fine grain, long fibres, slow mottling; each sheet a hair different
+      float tooth=(vn(P.xy*1.15)-0.5)*fine+(vn(P.xy*vec2(0.11,1.2)+uBand*31.0)-0.5)*0.55*fine+(vn(P.xy*0.03+uBand*9.0)-0.5)*0.5;
+      alb*=1.0+(tooth*0.040+(h21(vec2(uBand,7.0))-0.5)*0.022)*uLight;
+    }
+  } else if(uRecv>0.5){
+    vec2 cs=cardShadow(P);
+    // contact shade around the mountain's footprint
+    float sdm=rbox(P.xy,vec4(uMap.xy,uMap.xy+uMap.z),1.0);
+    sun=(sdm<0.0&&uTable<0.5?terrainShadow(P,1.0):solidShadow(P))*cs.x;
+    float g1=uZ[1]-uTh[1];
+    if(sdm<0.0&&uTable<0.5){
+      float c=H(P.xy);
+      vec2 gr=vec2(H(P.xy+vec2(2.0,0.0))-c, H(P.xy+vec2(0.0,2.0))-c)*0.5;
+      ao=cs.y*(1.0-plateOcc((1.0-c)/max(length(gr),1e-4),uTh[1],g1));
+    } else ao=cs.y*(1.0-0.5*step(0.5,uTh[1])*edgeOcc(sdm,uZ[1]*0.7+1.0)/(1.0+g1*0.03));
+    if(uTable<0.5) alb*=1.0+((vn(P.xy*1.15)-0.5)*fine+(vn(P.xy*vec2(0.11,1.2))-0.5)*0.5*fine)*0.016*uLight;
+  } else {
+    sun=terrainShadow(P,1.0);
+    if(uUnlit<0.5&&uSolid.a<0.5) alb*=1.0+(vn(P.xy*1.15)-0.5)*fine*0.014*uLight;
+  }
+  if(uSubLift>0.01){
+    vec2 uvc=vUV+uSun.xy/max(uSun.z,0.5)*uSubLift/uSubPx;
+    vec2 suv=(uvc-uSubRect.xy)/uSubRect.zw;
+    if(suv.x>0.0&&suv.y>0.0&&suv.x<1.0&&suv.y<1.0) sun*=1.0-0.18*textureLod(uSub,suv,2.4+uSubLift*0.1).a;
+  }
+  // occlusion: creases pick up paper-coloured interreflection, so they go warm-grey rather than black
+  vec3 aoC=pow(vec3(ao),vec3(1.03,1.0,0.955));
+  vec3 fill=uSunCol*0.04*(1.0-sun)*(0.4+0.6*ao);
+  vec3 light=uAmb*ambK*aoC+uSunCol*ndl*sun*mix(1.0,ao,0.35)+fill;
+  if(uNight>0.01){
+    vec3 lamp=vec3(0.0);
+    for(int i=0;i<4;i++){
+      vec3 d=uLamp[i].xyz-P; float r2=dot(d,d);
+      float nl=max(dot(nrm,d)*inversesqrt(r2+1e-3),0.0)*0.8+0.2;
+      lamp+=vec3(1.0,0.66,0.32)*uLamp[i].w*nl/(1.0+r2/1500.0);
+    }
+    light+=lamp*uNight*mix(1.0,ao,0.7)*1.9;
+    // the route is a string of small lights; pages and labels keep a reading glow
+    float red=clamp((alb.r-max(alb.g,alb.b))*3.0-0.6,0.0,1.0);
+    extra+=red*vec3(1.0,0.34,0.16)*0.55*uNight*uLight;
+    if(uBand<0.5&&uTable<0.5&&uRecv<0.5) light=mix(light,max(light,vec3(0.60,0.61,0.66)),uNight);
+  }
+  vec3 col=alb*mix(vec3(1.0),light*uExpo,uLight)+extra;
+  col=mix(col,shoulder(col),uLight);
+  if(uUnlit>0.5) col=alb*(1.0+0.45*uNight*step(alb.g*1.8,alb.r));
+  vec2 vq=gl_FragCoord.xy/uRes-0.5; float v2=dot(vq,vq);
+  if(uTable>0.5){
+    float far=length(P.xy-uEye.xy); col=mix(col,vec3(0.80,0.77,0.73),smoothstep(2200.0,9000.0,far));
+    col*=1.0-0.42*v2;
+  } else col*=1.0-0.42*v2*uLight;
+  // a whisper of film contrast, and dither against banding in the soft gradients
+  col=mix(col,col*col*(3.0-2.0*col),0.10*uLight);
+  col+=(h21(gl_FragCoord.xy)-0.5)*(1.0/255.0)*uLight;
+  a*=uAlpha;
+  if(uA2C>0.5) o=vec4(col,a); else o=vec4(col*a,a);
+}`;
+
+  const LVS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec2 aD;
+uniform mat4 uVP; out vec4 vC; out vec2 vD;
+void main(){ vC=aC; vD=aD; gl_Position=uVP*vec4(aP,1.0); }`;
+  const LFS = `#version 300 es
+precision highp float; in vec4 vC; in vec2 vD; out vec4 o;
+void main(){ float on=vD.y>0.5? step(fract(vD.x/7.0),0.55):1.0; float a=vC.a*on; if(a<0.01) discard; o=vec4(vC.rgb*a,a); }`;
+
+  function create(canvas) {
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' });
+    if (!gl) return null;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const prog = (v, f) => {
+      const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); const name = info.name.replace('[0]', ''); u[name] = gl.getUniformLocation(p, info.name); }
+      return { p, u };
+    };
+    const main = prog(VS, FS), line = prog(LVS, LFS);
+    const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    const maxAniso = aniso ? Math.min(16, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 0;
+
+    const quad = gl.createVertexArray(); gl.bindVertexArray(quad);
+    const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+    const lva = gl.createVertexArray(); gl.bindVertexArray(lva);
+    const lb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, lb);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 36, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 36, 28);
+    gl.bindVertexArray(null);
+
+    const white = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, white);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+    let hmap = null;
+
+    function heightmap(grid, W, base, step, maxBand) {
+      // resample the coarse grid smoothly (Catmull-Rom) so shadow edges are not faceted
+      const S = 512, d = new Float32Array(S * S), at = (i, j) => grid[Math.max(0, Math.min(W - 1, j)) * W + Math.max(0, Math.min(W - 1, i))];
+      const cr = (a, b, c, e, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - e) * t * t + (3 * b - a - 3 * c + e) * t * t * t);
+      for (let y = 0; y < S; y++) {
+        const gy = (y + 0.5) / S * (W - 1), j = Math.floor(gy), ty = gy - j;
+        for (let x = 0; x < S; x++) {
+          const gx = (x + 0.5) / S * (W - 1), i = Math.floor(gx), tx = gx - i;
+          const r = [-1, 0, 1, 2].map((o) => cr(at(i - 1, j + o), at(i, j + o), at(i + 1, j + o), at(i + 2, j + o), tx));
+          d[y * S + x] = Math.min(maxBand + 0.98, (cr(r[0], r[1], r[2], r[3], ty) - base) / step + 1);
+        }
+      }
+      hmap = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, hmap);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, S, S, 0, gl.RED, gl.FLOAT, d);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    }
+
+    function layer() {
+      const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+      return { tex, w: 0, h: 0, ready: false };
+    }
+    // Two generations of the API: the current one fills a texture we sized, the earlier one sizes it itself.
+    const sized = typeof gl.texElementSubImage2D === 'function' && typeof canvas.getElementImageDefaultSize === 'function';
+    function upload(L, el, w, h) {
+      gl.bindTexture(gl.TEXTURE_2D, L.tex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      if (sized) {
+        if (L.w !== w || L.h !== h) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); L.w = w; L.h = h; }
+        gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, el, { width: w, height: h });
+      } else {
+        try { gl.texElementImage2D(gl.TEXTURE_2D, gl.RGBA8, el); }
+        catch (e) { gl.texElementImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, el); }
+      }
+      gl.generateMipmap(gl.TEXTURE_2D);
+      L.ready = true;
+    }
+
+    let lineData = new Float32Array(9 * 512);
+
+    // scene: { vp, sun, sunCol, amb, expo, light, step, thick, map:[x,y,size], page:[x0,y0,x1,y1], rects:[{r:[..],z}], opaque:[item], blend:[item], lines:[[x,y,z,x,y,z,r,g,b,a,dash]] }
+    function draw(S) {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0.80, 0.77, 0.73, 1); gl.clearDepth(1);
+      gl.depthMask(true);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.useProgram(main.p); const u = main.u;
+      gl.bindVertexArray(quad);
+      gl.uniformMatrix4fv(u.uVP, false, S.vp);
+      gl.uniform4f(u.uMap, S.map[0], S.map[1], S.map[2], 1 / S.map[2]);
+      gl.uniform4fv(u.uPage, S.page);
+      gl.uniform3fv(u.uSun, S.sun); gl.uniform3fv(u.uSunCol, S.sunCol); gl.uniform3fv(u.uAmb, S.amb);
+      gl.uniform1f(u.uLight, S.light); gl.uniform1f(u.uStep, S.step); gl.uniform1f(u.uThick, S.thick); gl.uniform1f(u.uExpo, S.expo);
+      gl.uniform1fv(u.uZ, S.bandZ); gl.uniform1fv(u.uTh, S.bandTh);
+      gl.uniform1f(u.uNight, S.night || 0); if (S.lamps) gl.uniform4fv(u.uLamp, S.lamps);
+      gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform3fv(u.uEye, S.eye);
+      const rr = new Float32Array(32), rz = new Float32Array(8);
+      S.rects.forEach((r, i) => { rr.set(r.r, i * 4); rz[i] = r.z; });
+      gl.uniform4fv(u.uRect, rr); gl.uniform1fv(u.uRectZ, rz); gl.uniform1i(u.uRectN, S.rects.length);
+      gl.uniform1i(u.uTex, 0); gl.uniform1i(u.uH, 1); gl.uniform1i(u.uSub, 2);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, hmap);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, white);
+      gl.activeTexture(gl.TEXTURE0);
+
+      const item = (it) => {
+        if (it.tex && !it.tex.ready) return;
+        gl.bindTexture(gl.TEXTURE_2D, it.tex ? it.tex.tex : white);
+        gl.uniform3fv(u.uO, it.O); gl.uniform3fv(u.uEx, it.ex); gl.uniform3fv(u.uEy, it.ey);
+        gl.uniform1f(u.uBand, it.band || 0); gl.uniform1f(u.uHot, it.hot || 0);
+        gl.uniform1f(u.uTable, it.table ? 1 : 0); gl.uniform1f(u.uRecv, it.recv ? 1 : 0);
+        gl.uniform1f(u.uAlpha, it.alpha == null ? 1 : it.alpha);
+        if (it.sub && it.sub.tex.ready && it.sub.lift > 0.01) {
+          gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, it.sub.tex.tex); gl.activeTexture(gl.TEXTURE0);
+          gl.uniform1f(u.uSubLift, it.sub.lift); gl.uniform4fv(u.uSubRect, it.sub.rect); gl.uniform2fv(u.uSubPx, it.sub.px);
+        } else gl.uniform1f(u.uSubLift, 0);
+        gl.uniform1f(u.uWall, it.solid && !it.unlit ? 1 : 0); gl.uniform1f(u.uZoff, 0); gl.uniform1f(u.uUnlit, it.unlit ? 1 : 0);
+        if (it.solid) { gl.uniform4f(u.uSolid, it.solid[0], it.solid[1], it.solid[2], 1); gl.uniform3fv(u.uNrm, it.nrm); } else gl.uniform4f(u.uSolid, 0, 0, 0, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        if (it.band && it.slices) {
+          for (let k = 1; k <= it.slices; k++) {
+            gl.uniform1f(u.uWall, k); gl.uniform1f(u.uZoff, -it.thick * k / it.slices);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          }
+        }
+      };
+
+      gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.uniform1f(u.uA2C, 1);
+      for (const it of S.opaque) item(it);
+      gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.uniform1f(u.uA2C, 0);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+
+      if (S.lines.length) {
+        if (lineData.length < S.lines.length * 18) lineData = new Float32Array(S.lines.length * 18 * 2);
+        let n = 0;
+        for (const l of S.lines) {
+          const len = Math.hypot(l[3] - l[0], l[4] - l[1], l[5] - l[2]);
+          lineData.set([l[0], l[1], l[2], l[6], l[7], l[8], l[9], 0, l[10]], n); n += 9;
+          lineData.set([l[3], l[4], l[5], l[6], l[7], l[8], l[9], len, l[10]], n); n += 9;
+        }
+        gl.useProgram(line.p); gl.uniformMatrix4fv(line.u.uVP, false, S.vp);
+        gl.bindVertexArray(lva); gl.bindBuffer(gl.ARRAY_BUFFER, lb);
+        gl.bufferData(gl.ARRAY_BUFFER, lineData.subarray(0, n), gl.DYNAMIC_DRAW);
+        gl.drawArrays(gl.LINES, 0, n / 9);
+        gl.useProgram(main.p); gl.bindVertexArray(quad);
+      }
+      for (const it of S.blend) { if (it.top) gl.disable(gl.DEPTH_TEST); item(it); if (it.top) gl.enable(gl.DEPTH_TEST); }
+      gl.depthMask(true); gl.disable(gl.BLEND);
+    }
+
+    return { gl, heightmap, layer, upload, draw, sized };
+  }
+  return { create };
+})();
+</script>
+<script>
+// Exploded View: an ordinary page, drawn into a canvas with HTML-in-Canvas, taken apart layer by layer.
+(() => {
+  'use strict';
+  const SOUND = /[#&]sound\b/.test(location.hash) && typeof Sound !== 'undefined';
+  const EXPLAINER_URL = '';            // where "這是什麼?" goes; empty hides the link
+
+  if (window.Unsupported && Unsupported.gate({ title: '馬崙山 Exploded View', computerOnly: true })) return;
+
+  const $ = (s) => document.querySelector(s);
+  const canvas = $('#gl'), stage = $('#stage'), page = $('#page'), sheet = $('#sheet'), mapEl = $('#map');
+  const R = Renderer.create(canvas);
+  if (!R) { if (window.Unsupported) Unsupported.show({ title: '馬崙山 Exploded View', line: '這個頁面需要 WebGL。請重新整理，或換一台電腦試試。' }); return; }
+  const what = $('#what'); if (EXPLAINER_URL) { what.href = EXPLAINER_URL; what.style.display = 'inline-flex'; }
+
+  const PW = 1200, PH = 700, MAPX = 20, MAPY = 20;
+  const T = Terrain.make();
+  const SVG = 'http://www.w3.org/2000/svg';
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+  // ---------------------------------------------------------------- build the page content
+  const rampRGB = (stops, t) => {
+    const x = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), f = x - i;
+    return stops[i].map((v, k) => Math.round(lerp(v, stops[i + 1][k], f)));
+  };
+  const ramp = (stops, t) => 'rgb(' + rampRGB(stops, t).join(',') + ')';
+  const WINTER = [[186, 201, 217], [203, 216, 229], [219, 228, 238], [232, 238, 244], [241, 244, 248], [247, 249, 251]];
+  const SUMMER = [[196, 206, 150], [172, 196, 132], [146, 184, 118], [122, 170, 106], [104, 154, 98], [90, 138, 94], [80, 124, 92], [98, 132, 104], [132, 152, 124]];   // orchards low, two-needle pine forest up to the top
+
+  const svgEl = (tag, attrs, parent) => { const n = document.createElementNS(SVG, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
+
+  const base = $('#base-svg');
+  svgEl('path', { d: T.minor0, fill: 'none', stroke: 'var(--minor)', 'stroke-width': .7 }, base);
+  if (T.route0) { svgEl('path', { d: T.route0, class: 'r0', fill: 'none', stroke: 'rgba(255,255,255,.85)', 'stroke-width': 5.2, 'stroke-linecap': 'round' }, base); svgEl('path', { d: T.route0, class: 'r0', fill: 'none', stroke: 'var(--red)', 'stroke-width': 2.6, 'stroke-linecap': 'round' }, base); }
+
+  const pieces = [];                       // bottom to top: this is also the hit-test order
+  const byEl = new Map();
+  const add = (el, kind, extra) => { const p = Object.assign({ el, kind, tex: R.layer(), x: 0, y: 0, w: 0, h: 0, z: 0, O: [0, 0, 0], ex: [1, 0, 0], ey: [0, 1, 0] }, extra); pieces.push(p); byEl.set(el, p); return p; };
+
+  add(sheet, 'sheet');
+  const bandPieces = [];
+  for (const B of T.bands) {
+    if (!B) continue;
+    const d = document.createElement('div');
+    d.className = 'band'; d.setAttribute('drawable', ''); d.dataset.level = B.level;
+    d.style.cssText = `left:${B.x}px;top:${B.y}px;width:${B.w}px;height:${B.h}px;--w:${ramp(WINTER, (B.index - 1) / (T.BANDS - 1))};--s:${ramp(SUMMER, (B.index - 1) / (T.BANDS - 1))}`;
+    const s = svgEl('svg', { viewBox: `0 0 ${B.w} ${B.h}`, role: 'img', 'aria-label': '海拔 ' + T.fmt(B.level) + ' 公尺以上' }, d);
+    svgEl('path', { class: 'fill', d: B.fill, 'fill-rule': 'evenodd' }, s);
+    if (B.minor) svgEl('path', { class: 'minor', d: B.minor }, s);
+    if (B.lake) svgEl('path', { class: 'lake', d: B.lake }, s);
+    if (B.route) { svgEl('path', { class: 'casing', d: B.route }, s); svgEl('path', { class: 'route', d: B.route }, s); }
+    for (const L of B.labels) { const t = svgEl('text', { x: L.x.toFixed(1), y: L.y.toFixed(1), transform: `rotate(${L.ang.toFixed(1)} ${L.x.toFixed(1)} ${L.y.toFixed(1)})` }, s); t.textContent = L.text; }
+    mapEl.appendChild(d);
+    bandPieces.push(add(d, 'band', { band: B.index, hot: 0, walls: B.walls, rgb: { winter: rampRGB(WINTER, (B.index - 1) / (T.BANDS - 1)).map((v) => v / 255), summer: rampRGB(SUMMER, (B.index - 1) / (T.BANDS - 1)).map((v) => v / 255) } }));
+  }
+  const cards = [], contents = [];
+  document.querySelectorAll('#side .card').forEach((c, i) => { cards.push(add(c, 'card', { order: i })); });
+  cards.forEach((c) => { const p = add(c.el.parentElement.querySelector('.in'), 'content', { card: c }); c.content = p; contents.push(p); });
+
+  const waysEl = $('#ways'), pins = [];
+  T.ways.forEach((w, i) => {
+    const letter = 'ABCD'[i];
+    const row = document.createElement('button');
+    row.type = 'button'; row.className = 'way'; row.dataset.way = w.id;
+    row.innerHTML = `<b>${letter}</b><span><em></em><small></small></span>`;
+    row.querySelector('em').textContent = w.name; row.querySelector('small').textContent = w.kind + ' \u00b7 ' + T.fmt(w.elev) + ' m';
+    waysEl.appendChild(row);
+    const pin = document.createElement('button');
+    pin.type = 'button'; pin.className = 'pin'; pin.setAttribute('drawable', ''); pin.dataset.way = w.id;
+    pin.innerHTML = '<span><em></em><small></small></span>';
+    pin.querySelector('em').textContent = w.name; pin.querySelector('small').textContent = T.fmt(w.elev);
+    mapEl.appendChild(pin);
+    const p = add(pin, 'pin', { way: w, row }); pins.push(p);
+  });
+
+  // which sheet is really under a point: the highest one whose own outline contains it
+  for (const b of bandPieces) b.fill = b.el.querySelector('.fill');
+  function bandOn(x, y) {
+    for (let i = bandPieces.length - 1; i >= 0; i--) { const b = bandPieces[i], B = T.bands[b.band - 1]; try { if (b.fill.isPointInFill(new DOMPoint(x - B.x, y - B.y))) return b.band; } catch (e) { return T.bandAt(x, y); } }
+    return 0;
+  }
+  for (const p of pins) p.way.band = bandOn(p.way.x, p.way.y);
+  // the route as points [x, y, distance along it in px, sheet], about every 3 px, for the lifted ribbon
+  const RT = []; { const R = T.route; let acc = 0; for (let i = 0; i < R.length; i++) { if (i) acc += Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); if (i % 2 === 0 || i === R.length - 1) RT.push([R[i][0], R[i][1], acc, bandOn(R[i][0], R[i][1])]); } }
+  const RTz = new Float32Array(RT.length); let routeLifted = false;
+
+  // a marker that walks the route to whichever waypoint is chosen
+  const hikerEl = document.createElement('div'); hikerEl.className = 'hiker'; hikerEl.setAttribute('drawable', ''); hikerEl.setAttribute('role', 'img'); hikerEl.setAttribute('aria-label', 'Position on the route');
+  mapEl.appendChild(hikerEl);
+  const hiker = add(hikerEl, 'pin', { way: { x: T.route[0][0], y: T.route[0][1], band: T.bandAt(T.route[0][0], T.route[0][1]) }, mini: true });
+  function walkTo(km) {
+    const R = T.route; let i = 1; while (i < R.length - 1 && R[i][2] < km) i++;
+    const a = R[i - 1], b = R[i], f = clamp((km - a[2]) / Math.max(1e-6, b[2] - a[2]), 0, 1);
+    const x = lerp(a[0], b[0], f), y = lerp(a[1], b[1], f);
+    hiker.way.x = x; hiker.way.y = y; hiker.way.band = bandOn(x, y); profCur(km, T.elev(x, y));
+  }
+
+  const km = T.stats.km, hrs = T.stats.hours;
+  $('#s-km').innerHTML = km.toFixed(1) + '<span>km</span>';
+  $('#s-up').innerHTML = T.fmt(T.stats.up) + '<span>m</span>';
+  $('#s-h').innerHTML = Math.floor(hrs) + '<span>小時</span> ' + String(Math.round((hrs % 1) * 60 / 5) * 5).padStart(2, '0') + '<span>分</span>';
+
+  // elevation profile of the route, with the four waypoints marked
+  let profCur = () => {};
+  {
+    const svg = $('#profile'), P = T.profile, W = 444, H = 86, top = 16, bot = H - 3;
+    const total = P[P.length - 1][0]; let lo = 1e9, hi = -1e9; for (const p of P) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+    const X = (d) => 8 + d / total * (W - 16), Y = (e) => bot - (e - lo) / (hi - lo) * (bot - top - 4);
+    const line = P.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
+    svgEl('path', { class: 'area', d: line + `L${X(total).toFixed(1)} ${bot}L${X(0).toFixed(1)} ${bot}Z` }, svg);
+    svgEl('path', { class: 'line', d: line }, svg);
+    profCur = (km, el) => { cur.setAttribute('cx', X(km).toFixed(1)); cur.setAttribute('cy', Y(el).toFixed(1)); };
+    T.ways.forEach((w, i) => {
+      const x = X(w.km), y = Y(T.elev(w.x, w.y));
+      svgEl('line', { class: 'tick', x1: x, x2: x, y1: y + 7, y2: bot }, svg);
+      svgEl('circle', { class: 'dot', cx: x, cy: y, r: 7 }, svg);
+      svgEl('text', { x, y: y + 0.5 }, svg).textContent = 'ABCD'[i];
+    });
+    const cur = svgEl('circle', { class: 'cur', r: 4.5 }, svg);
+  }
+
+  const title = $('#title');
+
+  // ---------------------------------------------------------------- sun and season
+  const sunEl = $('#sun'), clock = $('#clock');
+  const SEASON = { winter: { rise: 6 * 60 + 35, set: 17 * 60 + 15, max: 0.74, az0: 116, az1: 244 }, summer: { rise: 5 * 60 + 5, set: 18 * 60 + 50, max: 1.2, az0: 63, az1: 297 } };   // 谷關, 24.2° N
+  const light = { dir: [0, 0, 1], col: [1, 1, 1], amb: [.5, .5, .5], expo: 1 };
+  // The slider runs from sunrise to sunset over its first nine tenths, then on into the night.
+  const DAY = 0.9;
+  const schedule = (s) => { const start = s.rise + 35, up = start + T.stats.hours * 60; return { start, up, down: up + 20 + T.stats.hours * 60 * 0.62 }; };
+  // the slider value at which the party reaches a given distance on the way up
+  const sunFor = (km) => { const s = SEASON[page.dataset.season], sch = schedule(s), total = T.route[T.route.length - 1][2]; return clamp((sch.start + (sch.up - sch.start) * km / total - s.rise) / (s.set - s.rise) * DAY * 1000, 0, 1000); };
+  function updateSun() {
+    const s = SEASON[page.dataset.season], v = sunEl.value / 1000, f = Math.min(1, v / DAY), late = Math.max(0, (v - DAY) / (1 - DAY));
+    const min = Math.round((s.rise + f * (s.set - s.rise) + late * 170) / 5) * 5;
+    clock.textContent = String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+    const el = Math.max(0.085, s.max * Math.sin(Math.PI * (0.035 + 0.93 * f)));
+    const az = lerp(s.az0, s.az1, f) * Math.PI / 180;
+    let dir = [Math.sin(az) * Math.cos(el), -Math.cos(az) * Math.cos(el), Math.sin(el)];
+    const k = smooth((el - 0.085) / 0.5);                     // 0 at the horizon, 1 high
+    // low sun: amber through more air; high sun: warm white. The sky fill stays grey-blue.
+    const dusk = smooth((v - 0.8) / 0.1), night = smooth((v - 0.885) / 0.1);
+    let col = [lerp(1.46, 1.07, k), lerp(0.98, 1.0, k), lerp(0.50, 0.91, k)].map((c, i) => c * (1 - dusk * [0.2, 0.35, 0.5][i]));
+    let amb = [lerp(0.60, 0.53, k), lerp(0.555, 0.60, k), lerp(0.54, 0.745, k)];
+    // partial white balance, as a camera would
+    const fl = [0, 1, 2].map((i) => amb[i] + col[i] * dir[2]);
+    const wb = fl.map((x) => Math.pow(fl[1] / x, lerp(0.12, 0.30, k)));
+    col = col.map((x, i) => x * wb[i]); amb = amb.map((x, i) => x * wb[i]);
+    let expo = 1.02 / Math.pow(fl[1], 0.9);
+    if (night > 0) {
+      // moonlight from the north-east, and much less of everything
+      const moon = [0.52, -0.45, 0.73], mc = [0.36, 0.43, 0.60], ma = [0.20, 0.25, 0.38];
+      dir = night > 0.5 ? moon : dir;
+      const w = night > 0.5 ? (night - 0.5) * 2 : 1 - night * 2;       // sun fades out, then the moon fades in
+      col = (night > 0.5 ? mc : col).map((x) => x * w);
+      amb = amb.map((x, i) => lerp(x, ma[i], night));
+      expo = lerp(expo, 1.25, night);
+    }
+    light.dir = dir; light.col = col; light.amb = amb; light.expo = expo; light.night = night;
+    { const stops = [[0, [255, 196, 140]], [0.45, [255, 248, 214]], [0.8, [255, 178, 110]], [0.9, [226, 120, 96]], [1, [44, 56, 104]]]; let i = 1; while (i < stops.length - 1 && stops[i][0] < v) i++; const a0 = stops[i - 1], b0 = stops[i], tt = clamp((v - a0[0]) / (b0[0] - a0[0]), 0, 1); sunEl.style.setProperty('--th', 'rgb(' + a0[1].map((c, j) => Math.round(lerp(c, b0[1][j], tt))).join(',') + ')'); }
+    // where the party is at this hour: out at dawn, on the summit by midday, back at the trailhead before dark
+    const now = s.rise + f * (s.set - s.rise) + late * 170, sch = schedule(s), total = T.route[T.route.length - 1][2];
+    st.kmT = now <= sch.up ? total * clamp((now - sch.start) / (sch.up - sch.start), 0, 1) : total * (1 - clamp((now - sch.up - 20) / (sch.down - sch.up - 20), 0, 1));
+
+    need();
+  }
+  sunEl.addEventListener('input', updateSun);
+  sunEl.addEventListener('input', () => { if (SOUND) Sound.sun(sunEl.value / 1000); });
+  document.querySelectorAll('input[name=season]').forEach((r) => r.addEventListener('change', () => { page.dataset.season = r.value; repaintAll = true; updateSun(); }));
+
+  // ---------------------------------------------------------------- layout: where each piece sits on the flat page
+  const TS = clamp(window.devicePixelRatio || 1, 1, 2);       // texture pixels per CSS px
+  function offsetIn(el) { let x = 0, y = 0; while (el && el !== page) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } return [x, y]; }
+  function measure() {
+    for (const p of pieces) {
+      if (p.kind === 'pin') { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; continue; }
+      const o = offsetIn(p.el); p.x = o[0]; p.y = o[1]; p.w = p.el.offsetWidth; p.h = p.el.offsetHeight;
+    }
+  }
+
+  // ---------------------------------------------------------------- state
+  const st = { peel: 0, peelT: 0, pk: 0, sunT: null, km: 0, kmT: 0, t: 0, e: 0, ev: 0, eT: 0, yaw: 0, tilt: 0, zoom: 1, yawT: 0, tiltT: 0, zoomT: 1, focus: null, fx: PW / 2, fy: PH / 2, fz: 0, fk: 0, fkT: 0, bouncy: false };
+  const HERO = { yaw: 0.14, tilt: 0.99 };
+  let intro = false, dusk = false; const DUSK = 955;
+  let vw = 1, vh = 1, last = 0, pending = false, turning = false, hotBand = 0, auto = true;
+  const vp = new Float32Array(16);
+  let camRight = [1, 0, 0], eye = [0, 0, 1], camYaw = 0;
+
+  // How far apart everything is, for an amount e between 0 (flat page) and 1 (fully apart).
+  // First the sheets gain thickness and stack into a solid mountain, lowest first; then gaps open from the top down.
+  const NB = T.BANDS, bandZ = new Float32Array(13), bandTh = new Float32Array(13);
+  function zBand(i) { return bandZ[Math.min(i, NB)]; }
+  function levels() {
+    const e = Math.max(0, st.e), a = e / 0.4, b = (e - 0.4) / 0.6;
+    let z = 0, top = 0;
+    for (let k = 1; k <= 12; k++) {
+      const u = (k - 1) / (NB - 1);
+      const Ak = smooth(a * 1.5 - 0.5 * u), Bk = b <= 0 ? 0 : clamp(smooth(b * 1.6 - 0.6 * (1 - u)) + Math.max(0, b - 1) * 1.2, 0, 1.4);
+      const th = 6.5 * Ak; z += th + 24 * Bk + 0.05;
+      if (k === st.peel) z += 52 * st.pk * smooth(a);          // a sheet picked up by a click, with everything above it
+      if (k > NB) { bandZ[k] = top; bandTh[k] = 0; continue; }
+      bandZ[k] = z; bandTh[k] = th; if (k === NB) top = z;
+    }
+    bandZ[0] = 0; bandTh[0] = 0;
+    return { A: smooth(a), B: clamp(b, 0, 1.3), thick: bandTh[1], step: top / NB, top };
+  }
+
+  function camera(L) {
+    const p = smooth(st.e / 0.5);
+    const yaw = (HERO.yaw + st.yaw) * p, tilt = clamp(HERO.tilt + st.tilt, 0.02, 1.32) * p;
+    const fit = Math.min((vw - 40) / PW, (vh - 150) / PH, 1.3);
+    const fov = 0.5, D0 = (vh / 2) / Math.tan(fov / 2) / fit;
+    const k = st.fk;
+    const top = L.top;
+    let tx = lerp(PW / 2, PW / 2 - 10, p), ty = lerp(PH / 2 + 34 / fit, PH / 2 - 10, p), tz = lerp(0, top * 0.34, p);
+    tx = lerp(tx, st.fx, k); ty = lerp(ty, st.fy, k); tz = lerp(tz, st.fz, k);
+    const dir = [Math.sin(tilt) * Math.sin(yaw), Math.sin(tilt) * Math.cos(yaw), Math.cos(tilt)];
+    const r = [Math.cos(yaw), -Math.sin(yaw), 0];
+    const u = [-Math.cos(tilt) * Math.sin(yaw), -Math.cos(tilt) * Math.cos(yaw), Math.sin(tilt)];
+    const f = 1 / Math.tan(fov / 2), asp = vw / vh;
+    const build = (D) => {
+      eye = [tx + dir[0] * D, ty + dir[1] * D, tz + dir[2] * D]; camYaw = yaw;
+      const near = D * 0.12, far = D * 14, a = (far + near) / (near - far), b = 2 * far * near / (near - far);
+      const V = [r, u, dir].map((ax) => [ax[0], ax[1], ax[2], -(ax[0] * eye[0] + ax[1] * eye[1] + ax[2] * eye[2])]);
+      const rows = [V[0].map((v) => v * f / asp), V[1].map((v) => v * f), V[2].map((v, i) => v * a + (i === 3 ? b : 0)), V[2].map((v) => -v)];
+      for (let c = 0; c < 4; c++) for (let rI = 0; rI < 4; rI++) vp[c * 4 + rI] = rows[rI][c];
+    };
+    // pull back until the whole model sits inside the window, leaving room for the button
+    let D = D0;
+    if (p > 0.001) {
+      const cardTop = Math.max(8, ...cards.map((c) => c.topZ || 0)) + 6;
+      const pts = [[0, 0, 0], [PW, 0, 0], [0, PH, 0], [PW, PH, 0], [MAPX, MAPY, top * 0.4], [MAPX + T.MAP, MAPY, top * 0.4], [MAPX, MAPY + T.MAP, top * 0.3], [MAPX + T.MAP, MAPY + T.MAP, top * 0.3], [MAPX + T.summit.x, MAPY + T.summit.y, top + 96 * L.A], [PW - 20, 60, cardTop], [PW - 20, PH - 20, cardTop]];
+      const lo = -(1 - 170 / vh), hi = 0.93, tx0 = tx, ty0 = ty, tz0 = tz;
+      for (let it = 0; it < 4; it++) {
+        build(D); let m = 0, y0 = 9, y1 = -9;
+        for (const q of pts) { const c = mul([q[0], q[1], q[2], 1]); const x = c[0] / c[3], y = c[1] / c[3]; m = Math.max(m, Math.abs(x) / 0.95); if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        m = Math.max(m, (y1 - y0) / (hi - lo));
+        const off = ((y1 + y0) / 2 - (hi + lo) / 2) * D * Math.tan(fov / 2) * 0.9;   // slide along the camera's up so it sits centred
+        tx += u[0] * off; ty += u[1] * off; tz += u[2] * off;
+        D *= lerp(1, m, 0.9);
+      }
+      tx = lerp(tx0, tx, p); ty = lerp(ty0, ty, p); tz = lerp(tz0, tz, p);
+      D = lerp(D0, D, p);
+    }
+    D /= st.zoom * lerp(1, 1.9, k);
+    build(D); camRight = r;
+  }
+
+  // element px -> canvas CSS px, as a DOMMatrix, from the same camera the picture uses
+  const mul = (v) => [vp[0] * v[0] + vp[4] * v[1] + vp[8] * v[2] + vp[12] * v[3], vp[1] * v[0] + vp[5] * v[1] + vp[9] * v[2] + vp[13] * v[3], 0, vp[3] * v[0] + vp[7] * v[1] + vp[11] * v[2] + vp[15] * v[3]];
+  function place(p) {
+    const cols = [mul([p.ex[0], p.ex[1], p.ex[2], 0]), mul([p.ey[0], p.ey[1], p.ey[2], 0]), null, mul([p.O[0], p.O[1], p.O[2], 1])];
+    const m = new Float64Array(16);
+    for (const c of [0, 1, 3]) { const v = cols[c]; m[c * 4] = (v[0] * 0.5 + v[3] * 0.5) * vw; m[c * 4 + 1] = (-v[1] * 0.5 + v[3] * 0.5) * vh; m[c * 4 + 3] = v[3]; }
+    m[10] = 1;
+    if (GEOMETRY) { canvas.updateElementGeometry(p.el, { canvasTransform: new DOMMatrix(Array.from(m)) }); return; }
+    // Earlier builds: a CSS transform moves where the element is hit, and leaves its picture alone.
+    const lx = p.kind === 'pin' ? MAPX : p.x, ly = p.kind === 'pin' ? MAPY : p.y;
+    for (const c of [0, 1, 3]) { m[c * 4] -= lx * m[c * 4 + 3]; m[c * 4 + 1] -= ly * m[c * 4 + 3]; }
+    const s = 'matrix3d(' + Array.from(m, (v) => +v.toFixed(6)).join(',') + ')';
+    if (p.css !== s) { p.css = s; p.el.style.transform = s; }
+  }
+  // Does updateElementGeometry() really move an element here? Try it once and look.
+  let GEOMETRY = false;
+  let probed = false, probeErr = '';
+  function probeGeometry() {
+    probed = true;
+    if (typeof canvas.updateElementGeometry !== 'function') return;
+    const el = pieces[0].el;
+    try {
+      // shrink the page into the corner: if the call is obeyed, the middle of the window no longer hits it
+      canvas.updateElementGeometry(el, { canvasTransform: new DOMMatrix([0.01, 0, 0, 0.01, 4, 4]) });
+      const c = canvas.getBoundingClientRect(), inside = (x, y) => { const h = document.elementFromPoint(c.left + x, c.top + y); return !!h && el.contains(h); };
+      GEOMETRY = inside(6, 6) && !inside(Math.min(300, vw / 2), Math.min(300, vh / 2));
+      if (!GEOMETRY) for (const p of pieces) canvas.updateElementGeometry(p.el, { canvasTransform: new DOMMatrix() });
+    } catch (e) { GEOMETRY = false; probed = false; probeErr = String(e); }   // no snapshot yet: ask again at the next paint
+  }
+
+  // ---------------------------------------------------------------- one frame
+  function frame(now, fixed) {
+    const dt = fixed != null ? fixed : TEST.manual ? 0 : Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now;
+    st.t += dt;
+    if (intro && st.t > 0.45) { intro = false; if (auto) { apart(1, false); st.bouncy = true; st.slow = true; dusk = true; } }
+    if (dusk && st.t > 1.25) { dusk = false; if (auto) { st.sunT = DUSK; st.sunSlow = true; } }   // then the day runs out, and the lamps come on
+    // springs
+    const w = st.slow ? 3.3 : st.bouncy ? 6.2 : 13, zeta = st.slow ? 0.86 : st.bouncy ? 0.66 : 1;      // the opening unfolds slowly enough to watch
+    st.ev += (-2 * zeta * w * st.ev - w * w * (st.e - st.eT)) * dt; st.e += st.ev * dt;
+    const ease = 1 - Math.exp(-dt * 10);
+    st.yaw += (st.yawT - st.yaw) * ease; st.tilt += (st.tiltT - st.tilt) * ease; st.zoom += (st.zoomT - st.zoom) * ease; st.fk += (st.fkT - st.fk) * (1 - Math.exp(-dt * 6));
+    let moving = Math.abs(st.e - st.eT) > 2e-4 || Math.abs(st.ev) > 2e-3 || Math.abs(st.yaw - st.yawT) > 1e-4 || Math.abs(st.tilt - st.tiltT) > 1e-4 || Math.abs(st.zoom - st.zoomT) > 1e-4 || Math.abs(st.fk - st.fkT) > 1e-3;
+    if (!moving) { st.e = st.eT; st.ev = 0; }
+    if (st.sunT != null) {                       // the clock is being wound to a waypoint's arrival time
+      const cur = +sunEl.value, d = st.sunT - cur, step = (st.sunSlow ? Math.max(45, Math.abs(d) * 1.5) : Math.max(60, Math.abs(d) * 3.2)) * dt;
+      const nv = Math.abs(d) <= step ? st.sunT : cur + Math.sign(d) * step;
+      sunEl.value = String(Math.round(nv)); if (Math.abs(d) <= step) { st.sunT = null; st.sunSlow = false; }
+      sunEl.dispatchEvent(new Event('input', { bubbles: true })); moving = true;
+    }
+    if (Math.abs(st.km - st.kmT) > 1e-3) { const d = st.kmT - st.km, step = Math.max(0.5, Math.abs(d) * 2.4) * dt; st.km = Math.abs(d) <= step ? st.kmT : st.km + Math.sign(d) * step; walkTo(st.km); moving = true; }
+    { const tgt = st.peelT ? 1 : 0; if (st.peelT && st.peel !== st.peelT) { if (st.pk < 0.02) st.peel = st.peelT; else { st.pk += (0 - st.pk) * (1 - Math.exp(-dt * 16)); moving = true; } }
+      if (st.peel === st.peelT || !st.peelT) { if (Math.abs(st.pk - tgt) > 0.004) { st.pk += (tgt - st.pk) * (1 - Math.exp(-dt * 9)); moving = true; } else { st.pk = tgt; if (!tgt) st.peel = 0; } } }
+    for (const b of bandPieces) { const t = b.band === hotBand ? 1 : 0; if (Math.abs(b.hot - t) > 0.01) { b.hot += (t - b.hot) * (1 - Math.exp(-dt * 14)); moving = true; } else b.hot = t; }
+
+    const e = Math.max(0, st.e);
+    document.body.classList.toggle('apart', e > 0.25);
+    if (SOUND && dt > 0) {
+      Sound.apart(clamp(e, 0, 1), st.ev);
+      if (wasApart && e < 0.012 && st.eT === 0) { Sound.settle(); wasApart = false; } else if (e > 0.2) wasApart = true;
+      const up = pins.filter((p, i) => e > 0.2 + i * 0.03).length; if (up > flagsUp) Sound.flag(); flagsUp = up;
+    }
+    const L = levels();
+    if (st.focus) { const wy = st.focus.way; st.fx = MAPX + wy.x; st.fy = MAPY + wy.y; st.fz = zBand(wy.band) + 20; }
+    camera(L);
+
+    // where everything is
+    const EPS = 0.03; let order = 1;
+    for (const p of pieces) {
+      order++; p.ex = [1, 0, 0]; p.ey = [0, 1, 0];
+      if (p.kind === 'sheet') p.z = 0;
+      else if (p.kind === 'band') p.z = zBand(p.band);
+      else if (p.kind === 'card') {
+        // cards lean back like lecterns, each row seated above the one in front, so they face the viewer
+        const k = smooth((st.e - 0.3) / 0.55), al = 0.44 * k, sa = Math.sin(al), ca = Math.cos(al);
+        const ph = camYaw * 0.8 * k, cp = Math.cos(ph), sp = Math.sin(ph);             // and turn most of the way toward the camera
+        let seat = 0; for (const c of cards) if (c.order > p.order) seat += c.h * sa * 0.94;
+        p.z = 12 * smooth(st.e / 0.4 * 1.4 - 0.4 * p.order / 3) + seat + EPS * (20 + order);
+        p.ex = [cp, -sp, 0]; p.ey = [sp * ca, cp * ca, -sa]; p.nrm = [sp * sa, cp * sa, ca];
+        const cx = p.x + p.w / 2, cy = p.y + p.h;                                      // pivot: middle of the lower edge
+        p.O = [cx - p.ex[0] * p.w / 2 - p.ey[0] * p.h, cy - p.ex[1] * p.w / 2 - p.ey[1] * p.h, p.z - p.ey[2] * p.h];
+        p.topZ = p.z + p.h * sa;
+        continue;
+      } else if (p.kind === 'content') {
+        const c = p.card, dx = p.x - c.x, dy = p.y - c.y, lift = 1.2 * L.A + EPS;
+        p.ex = c.ex; p.ey = c.ey; p.z = c.z;
+        p.O = [0, 1, 2].map((i) => c.O[i] + c.ex[i] * dx + c.ey[i] * dy + c.nrm[i] * lift);
+        continue;
+      }
+      if (p.kind === 'pin') {
+        const wy = p.way, s = smooth((st.e - 0.16) / 0.26);
+        const ax = MAPX + wy.x, ay = MAPY + wy.y, az = zBand(wy.band) + (p.mini ? 9 : 26 + 10 * L.B) * s + EPS * (40 + order);
+        const ang = s * Math.PI / 2;
+        let rx = lerp(1, camRight[0], s), ry = lerp(0, camRight[1], s); const rl = Math.hypot(rx, ry); rx /= rl; ry /= rl;
+        const up = [ry * Math.cos(ang), -rx * Math.cos(ang), Math.sin(ang)];
+        p.ex = [rx, ry, 0]; p.ey = [-up[0], -up[1], -up[2]];
+        p.O = [ax - rx * p.w / 2 - p.ey[0] * p.h, ay - ry * p.w / 2 - p.ey[1] * p.h, az - p.ey[2] * p.h];
+        p.anchor = [ax, ay, zBand(wy.band), az];
+      } else p.O = [p.x, p.y, p.z];
+    }
+    for (const p of pieces) place(p);
+    // Chrome 157 keeps old hit-test answers after a geometry change; touching an element outside the canvas clears them.
+    if (GEOMETRY) tag.setAttribute('data-g', String(++geoN & 1023));
+
+    // scene
+    const q = (p, extra) => Object.assign({ tex: p.tex, O: p.O, ex: [p.ex[0] * p.w, p.ex[1] * p.w, p.ex[2] * p.w], ey: [p.ey[0] * p.h, p.ey[1] * p.h, p.ey[2] * p.h] }, extra);
+    const opaque = [];
+    for (let i = bandPieces.length - 1; i >= 0; i--) {
+      const b = bandPieces[i];
+      const th = bandTh[b.band], slices = th > 0.4 ? Math.max(2, Math.ceil(th / 1.1)) : 0;
+      opaque.push(q(b, { band: b.band, hot: b.hot, slices, thick: th }));
+      if (slices) for (const wl of b.walls) opaque.push({ solid: b.rgb[page.dataset.season], nrm: [wl.n[0], wl.n[1], 0], band: b.band, O: [MAPX + wl.a[0] + wl.n[0] * 0.4, MAPY + wl.a[1] + wl.n[1] * 0.4, b.z], ex: [wl.b[0] - wl.a[0], wl.b[1] - wl.a[1], 0], ey: [0, 0, -th] });
+    }
+    for (const c of cards) {
+      opaque.push(q(c));
+      if (L.A > 0.05) {
+        // a card has thickness: its lower and side edges
+        const T2 = 3.2 * L.A, n = c.nrm, edge = [0.90, 0.885, 0.86], dn = n.map((v) => -v * T2), at = (fx, fy) => [0, 1, 2].map((i) => c.O[i] + c.ex[i] * fx + c.ey[i] * fy);
+        opaque.push({ solid: edge, nrm: [c.ey[0], c.ey[1], 0.3], band: 0, O: at(9, c.h), ex: c.ex.map((v) => v * (c.w - 18)), ey: dn });
+        opaque.push({ solid: edge, nrm: [-c.ex[0], -c.ex[1], 0.2], band: 0, O: at(0, 9), ex: c.ey.map((v) => v * (c.h - 18)), ey: dn });
+        opaque.push({ solid: edge, nrm: [c.ex[0], c.ex[1], 0.2], band: 0, O: at(c.w, 9), ex: c.ey.map((v) => v * (c.h - 18)), ey: dn });
+      }
+    }
+    // Once the page lifts, the route is drawn as one ribbon that ramps from sheet to sheet, so it never breaks.
+    // (Flat, it is the SVG line printed on the sheets; the two coincide at the moment they swap.)
+    const lifted = st.e > 0.05;
+    if (lifted !== routeLifted) { routeLifted = lifted; mapEl.classList.toggle('apart', lifted); sheet.classList.toggle('apart', lifted); repaintAll = true; for (const b of bandPieces) b.stale = true; pieces[0].stale = true; }
+    const guides = [];
+    if (lifted) {
+      const n = RT.length, z = RTz;
+      for (let i = 0; i < n; i++) z[i] = zBand(RT[i][3]) + 0.4;
+      for (let i = 0; i < n - 1; i++) {
+        const a = RT[i][3], b = RT[i + 1][3]; if (a === b) continue;
+        const zh = zBand(Math.max(a, b)) + 0.4, zl = zBand(Math.min(a, b)) + 0.4, back = clamp((zh - zl) * 0.85, 5, 30), dirn = a < b ? -1 : 1, edge = a < b ? RT[i + 1][2] : RT[i][2];
+        // walk back down the lower sheet from the edge, sloping up toward it
+        for (let j = a < b ? i : i + 1; j >= 0 && j < n && RT[j][3] === Math.min(a, b); j += dirn) { const s = Math.abs(RT[j][2] - edge); if (s >= back) break; z[j] = Math.max(z[j], zh + (zl - zh) * (s / back)); }
+      }
+      const wd = 3.4;
+      for (let i = 0; i < n - 1; i++) {
+        const A = RT[i], B = RT[i + 1], za = z[i], zb = z[i + 1];
+        const d = [B[0] - A[0], B[1] - A[1], zb - za], mid = [MAPX + (A[0] + B[0]) / 2, MAPY + (A[1] + B[1]) / 2, (za + zb) / 2], v = [eye[0] - mid[0], eye[1] - mid[1], eye[2] - mid[2]];
+        let w = [d[1] * v[2] - d[2] * v[1], d[2] * v[0] - d[0] * v[2], d[0] * v[1] - d[1] * v[0]]; const wl = Math.hypot(w[0], w[1], w[2]) || 1; w = w.map((c) => c / wl * wd / 2);   // across the line, facing the camera: constant width from any side
+        const dl = Math.hypot(d[0], d[1], d[2]) || 1, ext = 0.5 / dl;
+        opaque.push({ solid: [0.886, 0.282, 0.169], unlit: true, nrm: [0, 0, 1], O: [MAPX + A[0] - w[0] - d[0] * ext, MAPY + A[1] - w[1] - d[1] * ext, za - w[2] - d[2] * ext + 0.3], ex: [2 * w[0], 2 * w[1], 2 * w[2]], ey: d.map((c) => c * (1 + 2 * ext)) });
+      }
+    }
+    opaque.push(q(pieces[0], { recv: true }));
+    const BIG = 40000;
+    opaque.push({ table: true, recv: true, O: [PW / 2 - BIG, PH / 2 - BIG, -0.6], ex: [2 * BIG, 0, 0], ey: [0, 2 * BIG, 0] });
+    for (const p of pins.concat(hiker)) { const hgt = p.anchor[3] - p.anchor[2]; if (hgt > 1) opaque.push({ solid: [0.36, 0.39, 0.45], unlit: true, nrm: [0, 0, 1], O: [p.anchor[0] - camRight[0] * 0.55, p.anchor[1] - camRight[1] * 0.55, p.anchor[2]], ex: [camRight[0] * 1.1, camRight[1] * 1.1, 0], ey: [0, 0, hgt] }); }
+    const blend = contents.map((c) => q(c));
+    const dist = (p) => (p.anchor[0] - eye[0]) ** 2 + (p.anchor[1] - eye[1]) ** 2;
+    for (const p of pins.concat(hiker).sort((a, b) => dist(b) - dist(a))) blend.push(q(p, p.kind === 'pin' ? { top: true } : undefined));
+
+    const lines = guides;
+    const busy = moving || turning;
+    size(busy ? qs : 1);                  // resizing clears the canvas, so it happens right before drawing
+    R.draw({
+      night: light.night || 0, lamps: Float32Array.from(pins.flatMap((p) => [p.anchor[0], p.anchor[1], p.anchor[3] - 4, 1])),
+      vp, eye, sun: light.dir, sunCol: light.col, amb: light.amb, expo: light.expo, light: L.A, step: L.step, thick: L.thick, bandZ, bandTh,
+      map: [MAPX, MAPY, T.MAP], page: [0, 0, PW, PH], rects: cards.map((c) => ({ r: [c.x, c.y + c.h - c.h * Math.abs(c.ey[1]), c.x + c.w, c.y + c.h], z: (c.z + (c.topZ || c.z)) / 2 })), opaque, blend, lines
+    });
+    frames++;
+    // if frames run long while things move, draw fewer pixels until they stop, then one sharp frame
+    if (busy && wasBusy && fixed == null && !TEST.manual) { slow = slow * 0.85 + (dt > 0.026 ? 0.15 : 0); if (slow > 0.6 && qs > 0.5) { qs = Math.max(0.5, qs * 0.8); slow = 0; } }
+    if (busy || wasBusy) need();          // one more frame after things stop, at full size
+    wasBusy = busy;
+  }
+  let geoN = 0, needN = 0, wasApart = false, flagsUp = 0;
+  let frames = 0, qs = 1, slow = 0, wasBusy = false, fullW = 1, fullH = 1;
+  function size(k) { const w = Math.max(1, Math.round(fullW * k)), h = Math.max(1, Math.round(fullH * k)); if (canvas.width === w && canvas.height === h) return false; canvas.width = w; canvas.height = h; return true; }
+
+  // Ask for a paint event; some builds do not send one when no element changed, so fall back to a plain frame.
+  function need() {
+    if (pending) return;
+    pending = true; canvas.requestPaint();
+    const mine = ++needN, late = () => { if (pending && mine === needN) { pending = false; frame(performance.now()); } };
+    requestAnimationFrame(() => requestAnimationFrame(late)); setTimeout(late, 90);
+  }
+  canvas.addEventListener('paint', (ev) => {
+    const wanted = pending, before = uploads; pending = false;
+    for (const el of ev.changedElements || []) {
+      const p = byEl.get(el);
+      if (p) p.stale = true;
+      else if (el === stage) {
+        // this build only says "something inside changed": refresh what the last input could have touched
+        const a = document.activeElement, host = a && a.closest ? a.closest('[drawable]') : null;
+        if (host && byEl.has(host)) byEl.get(host).stale = true;
+        if (touched) { touched = false; for (const q of pieces) if (q.kind !== 'band' && q.kind !== 'sheet') q.stale = true; }
+        if (repaintAll) { repaintAll = false; for (const q of pieces) q.stale = true; }
+      }
+    }
+    if (!measured) return;
+    if (!probed) probeGeometry();
+    if (measured) for (const p of pieces) if (p.stale && p.w) {
+      try { const k = (p.kind === 'content' || p.kind === 'pin') && R.sized ? TS * 2 : TS; R.upload(p.tex, p.el, Math.max(1, Math.round(p.w * k)), Math.max(1, Math.round(p.h * k))); p.stale = false; uploads++; } catch (e) { /* no snapshot yet: the next paint brings one */ }
+    }
+    if (!wanted && uploads === before && frames > 0) return;     // a paint event that changed nothing we draw
+    frame(performance.now());
+  });
+  let uploads = 0, measured = false, touched = false, repaintAll = false;
+  for (const t of ['input', 'change', 'click', 'pointerover', 'pointerout', 'focusin', 'focusout', 'keydown']) page.addEventListener(t, () => { touched = true; }, true);
+
+  new ResizeObserver((en) => {
+    const b = en[0].devicePixelContentBoxSize ? en[0].devicePixelContentBoxSize[0] : null;
+    vw = canvas.clientWidth; vh = canvas.clientHeight;
+    const s = Math.min(window.devicePixelRatio || 1, 2);
+    const exact = b && s === window.devicePixelRatio && Math.abs(b.inlineSize - vw * s) < 2 && Math.abs(b.blockSize - vh * s) < 2;   // the exact device-pixel box, when the browser reports one that makes sense
+    fullW = exact ? b.inlineSize : Math.round(vw * s); fullH = exact ? b.blockSize : Math.round(vh * s); size(1);
+    need();
+  }).observe(canvas, { box: 'device-pixel-content-box' });
+
+  // ---------------------------------------------------------------- input
+  const toggle = $('#toggle'), tag = $('#tag');
+  const setLabel = () => { toggle.textContent = st.eT > 0.2 ? '疊回原狀' : '拆開分層'; };
+  function apart(v, bouncy) { st.eT = clamp(v, 0, 1.15); st.bouncy = !!bouncy; st.slow = false; setLabel(); need(); }
+  function together() { st.peelT = 0; st.yawT = 0; st.tiltT = 0; st.zoomT = 1; st.focus = null; st.fkT = 0; hotWay(null); apart(0, true); }
+  toggle.addEventListener('click', () => { auto = false; if (st.eT > 0.2) together(); else apart(1, true); });
+
+  if (SOUND) for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, () => Sound.enable(), { capture: true, passive: true });
+  const INTERACTIVE = 'input,button,textarea,select,label,a,[contenteditable]';
+  const SELECTABLE = '#side p,#side output,#side .eyebrow';
+  let px = 0, py = 0, moved = 0, downBand = 0;
+  canvas.addEventListener('pointerdown', (ev) => {
+    auto = false;
+    const t = ev.target;
+    if (t !== canvas && t.closest && (t.closest(INTERACTIVE) || t.closest(SELECTABLE))) return;
+    ev.preventDefault();
+    if (rescue(ev, t)) return;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    getSelection().removeAllRanges();
+    turning = true; moved = 0; px = ev.clientX; py = ev.clientY; { const bd = t.closest && t.closest('.band'); downBand = bd ? byEl.get(bd).band : 0; }
+    canvas.setPointerCapture(ev.pointerId); canvas.classList.add('turning'); tagOff();
+  }, true);
+  canvas.addEventListener('pointermove', (ev) => {
+    if (!turning) { describe(ev); return; }
+    const dx = ev.clientX - px, dy = ev.clientY - py; px = ev.clientX; py = ev.clientY; moved += Math.abs(dx) + Math.abs(dy);
+    if (moved > 4 && st.eT < 0.4) apart(0.4);
+    st.yawT = clamp(st.yawT - dx * 0.0055, -2.2, 2.2); st.tiltT = clamp(st.tiltT - dy * 0.0045, -HERO.tilt + 0.12, 1.32 - HERO.tilt);
+    need();
+  });
+  const endTurn = (ev) => {
+    if (!turning) return; turning = false; canvas.classList.remove('turning');
+    if (moved < 5 && downBand > 1 && st.eT > 0.3) { st.peelT = st.peelT === downBand ? 0 : downBand; }      // a click on a sheet lifts it; again puts it down
+    need();
+  };
+  canvas.addEventListener('pointerup', endTurn); canvas.addEventListener('pointercancel', endTurn);
+  canvas.addEventListener('wheel', (ev) => {
+    ev.preventDefault(); auto = false;
+    if (ev.ctrlKey) { st.zoomT = clamp(st.zoomT * Math.exp(-ev.deltaY * 0.01), 0.6, 2.4); need(); return; }
+    const d = (ev.deltaMode === 1 ? ev.deltaY * 30 : ev.deltaY);
+    apart(st.eT + d * 0.0011);
+  }, { passive: false });
+  addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { if (document.activeElement) document.activeElement.blur(); together(); } });
+
+  // The slider is the browser's own. Some builds between the two API generations misjudge where it was pressed
+  // once it is tilted, so check its answer against the camera's and, only if it is wrong, set the value from the camera.
+  function localPoint(p, cx, cy) {
+    const r = canvas.getBoundingClientRect(), sx = cx - r.left, sy = cy - r.top;
+    const c = [mul([p.ex[0], p.ex[1], p.ex[2], 0]), mul([p.ey[0], p.ey[1], p.ey[2], 0]), mul([p.O[0], p.O[1], p.O[2], 1])];
+    const X = c.map((v) => (v[0] * 0.5 + v[3] * 0.5) * vw - sx * v[3]), Y = c.map((v) => (-v[1] * 0.5 + v[3] * 0.5) * vh - sy * v[3]);
+    const det = X[0] * Y[1] - X[1] * Y[0];
+    return [(-X[2] * Y[1] + X[1] * Y[2]) / det, (-X[0] * Y[2] + X[2] * Y[0]) / det];
+  }
+  let sunDown = false, sunOwn = false, sunF = 0, sunF0 = 0, sunV0 = '';
+  const sunAt = (ev) => { const p = byEl.get(sunEl.closest('[drawable]')), l = localPoint(p, ev.clientX, ev.clientY); let x = sunEl.offsetLeft, n = sunEl.offsetParent; while (n && n !== p.el) { x += n.offsetLeft; n = n.offsetParent; } return clamp((l[0] - x - 11) / (sunEl.offsetWidth - 22), 0, 1); };
+  const sunSet = (f) => { sunF = f; const v = String(Math.round(f * 1000)); if (sunEl.value !== v) { sunEl.value = v; sunEl.dispatchEvent(new Event('input', { bubbles: true })); } };
+  sunEl.addEventListener('pointerdown', (ev) => {
+    st.sunT = null; st.sunSlow = false;
+    if (ev.button) return; sunDown = true; sunF = sunF0 = sunAt(ev);
+    setTimeout(() => { sunV0 = sunEl.value; if (sunDown && !sunOwn && Math.abs(sunEl.value / 1000 - sunF0) > 0.2) { sunOwn = true; sunSet(sunF); } }, 30);
+    if (sunOwn) { sunSet(sunF); return; }
+    requestAnimationFrame(() => { if (Math.abs(sunEl.value / 1000 - sunF) > 0.06) { sunOwn = true; sunSet(sunF); } });
+  });
+  sunEl.addEventListener('mousedown', (ev) => { if (sunOwn) { ev.preventDefault(); sunEl.focus({ preventScroll: true }); } });
+  addEventListener('pointermove', (ev) => {
+    if (!sunDown) return;
+    const f = sunAt(ev);
+    if (!sunOwn) sunF = f;
+    if (sunOwn) sunSet(f);
+    else setTimeout(() => {
+      // the browser's own drag is trusted unless it is stuck or far off
+      if (!sunDown || sunOwn) return; const v = sunEl.value / 1000;
+      if (Math.abs(v - f) > 0.2 || (sunEl.value === sunV0 && Math.abs(f - sunF0) > 0.08)) { sunOwn = true; sunSet(f); }
+    }, 40);
+  }, true);
+  addEventListener('pointerup', () => { sunDown = false; }, true);
+  // while we are steering, undo whatever the browser's own drag writes
+  sunEl.addEventListener('input', (ev) => { if (!sunOwn && sunDown && ev.isTrusted && Math.abs(sunEl.value / 1000 - sunF) > 0.2) sunOwn = true;
+    if (sunOwn && sunDown && ev.isTrusted) { ev.stopImmediatePropagation(); sunEl.value = String(Math.round(sunF * 1000)); updateSun(); } }, true);
+
+  // Safety net for builds that sometimes report the card behind a control as the thing pressed:
+  // ask the camera what sits at that spot on the card's content, and operate it.
+  function rescue(ev, t) {
+    if (!t.classList || !(t.classList.contains('card') || t.classList.contains('in'))) return false;
+    // the topmost card content under the pointer, by the camera's reckoning
+    const tops = contents.slice().sort((p, q) => q.z - p.z);
+    for (const c of tops) {
+      const l = localPoint(c, ev.clientX, ev.clientY);
+      if (l[0] < 0 || l[1] < 0 || l[0] > c.card.w || l[1] > c.card.h) continue;
+      for (const el of c.el.querySelectorAll('input,button')) {
+        let x = 0, y = 0, n = el; while (n && n !== c.el) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+        if (l[0] < x || l[1] < y || l[0] > x + el.offsetWidth || l[1] > y + el.offsetHeight) continue;
+        if (el === sunEl) { sunOwn = true; sunDown = true; sunEl.focus({ preventScroll: true }); sunSet(sunAt(ev)); }
+        else if (el.type === 'text') el.focus({ preventScroll: true });
+        else el.click();
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  // bands light up under the pointer; waypoint rows and map pins light each other up
+  mapEl.addEventListener('pointerover', (ev) => { const b = ev.target.closest && ev.target.closest('.band'); const was = hotBand; hotBand = b && !turning ? byEl.get(b).band : 0; if (SOUND && hotBand && hotBand !== was) Sound.hover(); need(); });
+  mapEl.addEventListener('pointerout', (ev) => { if (!ev.relatedTarget || !ev.relatedTarget.closest || !ev.relatedTarget.closest('.band')) { hotBand = 0; need(); } });
+  function hotWay(id) { for (const p of pins) { const on = p.way.id === id; p.el.classList.toggle('hot', on); p.row.classList.toggle('hot', on); } }
+  for (const p of pins) {
+    for (const el of [p.el, p.row]) {
+      el.addEventListener('pointerenter', () => hotWay(p.way.id));
+      el.addEventListener('pointerleave', () => hotWay(st.focus ? st.focus.way.id : null));
+      el.addEventListener('click', () => {
+        auto = false; st.sunSlow = false; st.sunT = sunFor(p.way.km) + (p.way.km > 0.01 ? 4 : 0); if (st.eT < 0.4) apart(0.4);
+        need();
+      });
+    }
+  }
+
+  // a small label that names the element under the pointer
+  let tagFor = null, tagTimer = 0;
+  const tagOff = () => { tag.classList.remove('on'); clearTimeout(tagTimer); tagFor = null; };
+  function describe(ev) {
+    let t = ev.target;
+    if (t === canvas || !t.tagName || ev.buttons) { tagOff(); return; }
+    const band = t.closest('.band');
+    let s;
+    if (band) s = `&lt;<b>path</b>&gt; ${T.fmt(+band.dataset.level)} m 以上`;
+    else {
+      if (t.closest('.pin')) t = t.closest('.pin'); else if (t.closest('.way')) t = t.closest('.way'); else if (t.matches('em,small,code,b,span') && t.parentElement && t.parentElement.id !== 'side') t = t.closest('label,p,output,div,section,header') || t;
+      if (t === page || t === mapEl || t.id === 'side') { tagOff(); return; }
+      const n = t.tagName.toLowerCase(); let at = '';
+      if (n === 'input') at = ` type="${t.type}"`;
+      else if (t.id) at = ` id="${t.id}"`;
+      else if (t.className && typeof t.className === 'string') at = ` class="${t.className.replace(/\s*hot/, '')}"`;
+      s = `&lt;<b>${n}</b>${at}&gt;`;
+    }
+    const x = Math.min(ev.clientX + 16, vw - tag.offsetWidth - 8), y = ev.clientY + 22 > vh - 40 ? ev.clientY - 36 : ev.clientY + 22;
+    tag.style.transform = `translate(${x}px,${y}px)`;
+    if (s === tagFor) return;
+    // a new element: name it once the pointer has rested there a moment
+    tag.classList.remove('on'); clearTimeout(tagTimer); tagFor = s;
+    tagTimer = setTimeout(() => { tag.innerHTML = s; tag.classList.add('on'); }, 420);
+  }
+  canvas.addEventListener('pointerleave', tagOff); canvas.addEventListener('pointerdown', tagOff, true);
+
+  // ---------------------------------------------------------------- go
+  R.heightmap(T.grid, T.W, T.BASE, T.STEP, T.BANDS);
+  const TEST = window.__evTest || {};
+  const start = () => {
+    walkTo(0); measure(); measured = true; for (const p of pieces) p.stale = true; updateSun(); setLabel();
+    try { title.focus({ preventScroll: true }); title.setSelectionRange(title.value.length, title.value.length); } catch (e) {}
+    need();
+    intro = !TEST.noIntro;
+  };
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(start));
+})();
+</script>
+</body>
+</html>
